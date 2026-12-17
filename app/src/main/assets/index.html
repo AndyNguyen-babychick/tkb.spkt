@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>HCMUTE Portal</title>
+  <title>UTE TKB</title>
   <style>
     :root {
       --primary: #0054a6; --primary-dark: #003d7a; --bg: #f4f6f9;
@@ -114,6 +114,11 @@
   <div id="tab-me" class="tab-content">
     <div class="profile-wrap">
       <div class="card">
+        <div class="card">
+        <div class="card-title">Cập nhật ứng dụng</div>
+        <div class="meta" id="app-version-text">Phiên bản hiện tại: 1.0</div>
+        <button class="btn btn-outline" onclick="checkAppUpdate(true)">🔄 Kiểm tra cập nhật</button>
+      </div>
         <div class="card-title">Thông tin sinh viên</div>
         <div class="info-row">
           <span class="info-label">Tên</span>
@@ -133,7 +138,10 @@
         </div>
       </div>
 
-      <div class="profile-footer">App dành cho lớp 26TXLC42SP2L</div>
+            <div class="profile-footer">
+        App dành cho lớp 26TXLC42SP2L<br>
+        <span style="font-size: 12px; font-weight: 400; opacity: 0.85;">Made by Andy</span>
+      </div>
     </div>
   </div>
 
@@ -400,6 +408,13 @@
     renderExam();
     renderMarkSubTabs();
     renderInfo();
+    function checkAppUpdate(manual) {
+      if (window.AndroidBridge && window.AndroidBridge.checkForUpdate) {
+        window.AndroidBridge.checkForUpdate(Boolean(manual));
+      } else if (manual) {
+        alert('Chức năng chỉ hoạt động trên app Android.');
+      }
+    }
   </script>
 </body>
 </html>

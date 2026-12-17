@@ -362,7 +362,54 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public class WebAppInterface {
+        //update OTA
+        @JavascriptInterface
+        public void checkForUpdate(boolean manual) {
+            new Thread(() -> {
+                try {
+                    // Thay TEN_USER_CUA_BAN bằng username GitHub của bạn
+                    String jsonUrl = "https://raw.githubusercontent.com/AndyNguyen-babychick/tkb.spkt/main/version.json";
+                    HttpURLConnection conn = (HttpURLConnection) new URL(jsonUrl).openConnection();
+                    conn.setConnectTimeout(6000);
+                    conn.setReadTimeout(6000);
 
+                    BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream()));
+                    StringBuilder sb = new StringBuilder();
+                    String line;
+                    while ((line = br.readLine()) != null) sb.append(line);
+                    br.close();
+
+                    org.json.JSONObject obj = new org.json.JSONObject(sb.toString());
+                    int latestCode = obj.getInt("versionCode");
+                    String latestName = obj.optString("versionName", String.valueOf(latestCode));
+                    String apkUrl = obj.getString("apkUrl");
+                    String changelog = obj.optString("changelog", "Có bản cập nhật mới.");
+
+                    android.content.pm.PackageInfo pInfo = getPackageManager().getPackageInfo(getPackageName(), 0);
+                    int currentCode = pInfo.versionCode;
+
+                    runOnUiThread(() -> {
+                        if (latestCode > currentCode) {
+                            new androidx.appcompat.app.AlertDialog.Builder(MainActivity.this)
+                                .setTitle("Có bản cập nhật mới (" + latestName + ")")
+                                .setMessage(changelog + "\n\nNhấn Cập nhật để tải APK về cài đè.")
+                                .setPositiveButton("Cập nhật", (d, w) -> {
+                                    Intent i = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(apkUrl));
+                                    startActivity(i);
+                                })
+                                .setNegativeButton("Để sau", null)
+                                .show();
+                        } else if (manual) {
+                            Toast.makeText(MainActivity.this, "Bạn đang dùng bản mới nhất!", Toast.LENGTH_SHORT).show();
+                        }
+                    });
+                } catch (Exception e) {
+                    if (manual) {
+                        runOnUiThread(() -> Toast.makeText(MainActivity.this, "Không kiểm tra được cập nhật", Toast.LENGTH_SHORT).show());
+                    }
+                }
+            }).start();
+        }
         @JavascriptInterface
         public void openSchoolLogin(String url) {
             runOnUiThread(() -> openLoginPopup(url));

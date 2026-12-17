@@ -10,7 +10,7 @@
         android:icon="@drawable/ic_app_logo"
         android:roundIcon="@drawable/ic_app_logo"
         android:allowBackup="true"
-        android:label="HCMUTE Portal"
+        android:label="UTE TKB"
         android:supportsRtl="true"
         android:theme="@style/Theme.AppCompat.Light.NoActionBar"
         android:usesCleartextTraffic="true">
