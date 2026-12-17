@@ -57,6 +57,14 @@
     .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12px; color: var(--muted); cursor: pointer; }
     .nav-item.active { color: var(--primary); font-weight: 700; }
     .nav-item span { font-size: 18px; margin-bottom: 2px; }
+
+    /* Style riêng cho tab Tôi */
+    .profile-wrap { min-height: calc(100vh - 150px); display: flex; flex-direction: column; justify-content: space-between; }
+    .info-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+    .info-row:last-child { border-bottom: none; }
+    .info-label { color: var(--muted); font-weight: 500; }
+    .info-value { color: var(--text); font-weight: 700; text-align: right; }
+    .profile-footer { text-align: center; font-size: 13px; color: var(--muted); padding: 18px 0 8px; font-weight: 600; }
   </style>
 </head>
 <body>
@@ -102,21 +110,49 @@
     </table>
   </div>
 
+  <!-- TAB 4: TÔI -->
+  <div id="tab-me" class="tab-content">
+    <div class="profile-wrap">
+      <div class="card">
+        <div class="card-title">Thông tin sinh viên</div>
+        <div class="info-row">
+          <span class="info-label">Tên</span>
+          <span class="info-value" id="me-name">--</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">MSSV</span>
+          <span class="info-value" id="me-mssv">--</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Lớp</span>
+          <span class="info-value" id="me-class">--</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Niên khóa</span>
+          <span class="info-value" id="me-year">--</span>
+        </div>
+      </div>
+
+      <div class="profile-footer">App dành cho lớp 26TXLC42SP2L</div>
+    </div>
+  </div>
+
   <div class="bottom-nav">
     <div class="nav-item active" onclick="switchTab('tkb', 'Thời khóa biểu', this)"><span>📅</span>TKB</div>
     <div class="nav-item" onclick="switchTab('exam', 'Lịch thi', this)"><span>📝</span>Lịch thi</div>
     <div class="nav-item" onclick="switchTab('marks', 'Xem điểm', this)"><span>📊</span>Xem điểm</div>
+    <div class="nav-item" onclick="switchTab('me', 'Tôi', this)"><span>👤</span>Tôi</div>
   </div>
 
   <script>
     const LOGIN_URL = 'https://online.hcmute.edu.vn/';
     const MARK_TABS = ['Chuyển/Miễn/Bảo Lưu', 'HK01 2026-2027', 'HK02 2026-2027', 'HK03 2026-2027'];
 
-    // Khôi phục dữ liệu đã lưu trong localStorage
     let isLoggedIn = localStorage.getItem('ute_logged_in') === '1';
     let tkbData = JSON.parse(localStorage.getItem('ute_tkb') || '[]');
     let examData = JSON.parse(localStorage.getItem('ute_exam') || '[]');
     let marksData = JSON.parse(localStorage.getItem('ute_marks') || '{}');
+    let infoData = JSON.parse(localStorage.getItem('ute_info') || '{}');
 
     function updateAuthUI() {
       const btnSync = document.getElementById('btn-sync');
@@ -125,7 +161,7 @@
         btnSync.disabled = false;
         btnSync.classList.add('btn-sync-ready');
         btnSync.innerText = '🔄 Đồng bộ';
-        statusEl.innerHTML = '✓ Đã đăng nhập. Nhấn <b>Đồng bộ</b> để cập nhật TKB, Lịch thi & Điểm.';
+        statusEl.innerHTML = '✓ Đã đăng nhập. Nhấn <b>Đồng bộ</b> để cập nhật TKB, Lịch thi, Điểm & Thông tin SV.';
       } else {
         btnSync.disabled = true;
         btnSync.classList.remove('btn-sync-ready');
@@ -148,7 +184,7 @@
     function triggerFullSync() {
       if (!isLoggedIn) return;
       document.getElementById('btn-sync').innerText = '⏳ Đang tải...';
-      document.getElementById('sync-status-text').innerHTML = 'Đang đồng bộ TKB, Lịch thi và Bảng điểm...';
+      document.getElementById('sync-status-text').innerHTML = 'Đang đồng bộ dữ liệu...';
       if (window.AndroidBridge) window.AndroidBridge.startFullSync();
     }
 
@@ -157,10 +193,9 @@
       document.getElementById('sync-status-text').innerHTML = '✓ Đã đồng bộ & lưu toàn bộ dữ liệu lúc ' + new Date().toLocaleTimeString('vi-VN');
     };
 
-    // Tính ngày thực tế gần nhất theo Thứ (dayIndex: 0=T2..6=CN)
     function getNextDateForDayIndex(dayIndex) {
       const now = new Date();
-      const currentDay = (now.getDay() + 6) % 7; // 0=T2..6=CN
+      const currentDay = (now.getDay() + 6) % 7;
       const diff = dayIndex - currentDay;
       const target = new Date(now);
       target.setDate(now.getDate() + diff);
@@ -169,7 +204,6 @@
       return `${dd}/${mm}/${target.getFullYear()}`;
     }
 
-    // Quy đổi tiết HCMUTE sang giờ (VD: "13->16" -> 18:00 - 21:30)
     const PERIOD_START = {1:'07:00',2:'07:50',3:'08:40',4:'09:40',5:'10:30',6:'11:20',7:'12:30',8:'13:20',9:'14:10',10:'15:10',11:'16:00',12:'16:50',13:'18:00',14:'18:50',15:'19:40',16:'20:30'};
     const PERIOD_END   = {1:'07:50',2:'08:40',3:'09:30',4:'10:30',5:'11:20',6:'12:10',7:'13:20',8:'14:10',9:'15:00',10:'16:00',11:'16:50',12:'17:40',13:'18:50',14:'19:40',15:'20:30',16:'21:30'};
 
@@ -251,6 +285,12 @@
           localStorage.setItem('ute_marks', JSON.stringify(marksData));
           renderMarkSubTabs();
         }
+      }
+
+      if (payload.type === 'info') {
+        infoData = payload.data;
+        localStorage.setItem('ute_info', JSON.stringify(infoData));
+        renderInfo();
       }
     };
 
@@ -335,6 +375,13 @@
       document.getElementById('tc-dat').innerText = totalTC;
     }
 
+    function renderInfo() {
+      document.getElementById('me-name').innerText = infoData.name || '--';
+      document.getElementById('me-mssv').innerText = infoData.mssv || '--';
+      document.getElementById('me-class').innerText = infoData.className || '--';
+      document.getElementById('me-year').innerText = infoData.academicYear || '--';
+    }
+
     function addSingleEvent(title, location, desc, dateStr, start, end) {
       if (window.AndroidBridge) window.AndroidBridge.addCalendarEvent(title, location, desc, dateStr, start, end);
       else alert(`Đã thêm sự kiện: ${title} (${dateStr} ${start}-${end})`);
@@ -352,6 +399,7 @@
     renderTKB();
     renderExam();
     renderMarkSubTabs();
+    renderInfo();
   </script>
 </body>
 </html>

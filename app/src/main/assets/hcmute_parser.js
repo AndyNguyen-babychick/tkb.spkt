@@ -169,6 +169,12 @@ const HcmuteParser = {
    */
   parseCurrentPage() {
     const path = window.location.pathname;
+  if (path.includes('/info')) {
+    return { type: 'info', data: this.parseInfo() };
+  }
+  if (path.includes('/schedules')) {
+    return { type: 'schedules', data: this.parseSchedules() };
+  }
     if (path.includes('/schedules')) {
       return { type: 'schedules', data: this.parseSchedules() };
     }
@@ -179,6 +185,24 @@ const HcmuteParser = {
       return { type: 'marks', data: this.parseMarks() };
     }
     return { type: 'unknown', data: null };
+  },
+
+// Gắn lên window để Android WebView evaluateJavascript gọi trực tiếp
+  parseInfo() {
+    const result = { name: '', mssv: '', className: '', academicYear: '' };
+    const rows = document.querySelectorAll('table tr');
+    rows.forEach(tr => {
+      const cells = tr.querySelectorAll('td');
+      if (cells.length >= 2) {
+        const label = (cells[0].innerText || '').trim().toLowerCase();
+        const val = (cells[1].innerText || '').trim();
+        if (label === 'họ tên') result.name = val;
+        else if (label === 'mã sinh viên') result.mssv = val;
+        else if (label === 'lớp sinh viên') result.className = val;
+        else if (label === 'niên khóa') result.academicYear = val;
+      }
+    });
+    return result;
   }
 };
 

@@ -48,12 +48,14 @@ public class MainActivity extends AppCompatActivity {
     private final String[] SYNC_URLS = new String[] {
         "https://online.hcmute.edu.vn/student/schedules",
         "https://online.hcmute.edu.vn/student/exam",
-        "https://online.hcmute.edu.vn/student/marks"
+        "https://online.hcmute.edu.vn/student/marks",
+        "https://online.hcmute.edu.vn/student/info"
     };
     private final String[] SYNC_LABELS = new String[] {
-        "TKB (1/3)",
-        "Lịch thi (2/3)",
-        "Bảng điểm (3/3)"
+        "TKB (1/4)",
+        "Lịch thi (2/4)",
+        "Bảng điểm (3/4)",
+        "Thông tin SV (4/4)"
     };
     private int syncIndex = 0;
     private boolean isSyncing = false;
