@@ -22,8 +22,16 @@
       background: rgba(255,255,255,0.2); color: #fff; border: none; padding: 7px 10px;
       border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 12px; white-space: nowrap;
     }
-    .header-actions button.btn-sync-ready { background: var(--success); }
-    .header-actions button:disabled { background: rgba(255,255,255,0.12); color: rgba(255,255,255,0.55); cursor: not-allowed; }
+    .header-actions button.btn-sync-ready {
+      background: #16a34a;
+      color: #ffffff;
+    }
+    .header-actions button:disabled {
+      background: #64748b;
+      color: #cbd5e1;
+      cursor: not-allowed;
+      opacity: 0.75;
+    }
     .btn { width: 100%; padding: 13px; border: none; border-radius: 10px; font-weight: 600; font-size: 15px; cursor: pointer; background: var(--primary); color: #fff; }
     .btn-outline { background: transparent; border: 1px solid var(--primary); color: var(--primary); margin-top: 8px; padding: 8px; font-size: 13px; }
     .btn-success { background: var(--success); }
@@ -56,14 +64,14 @@
   <div class="header">
     <h1 id="page-title">Thời khóa biểu</h1>
     <div class="header-actions">
-      <button id="btn-login" onclick="openLogin()">🔐 Đăng nhập UTE</button>
-      <button id="btn-sync" disabled onclick="triggerFullSync()">⏳ Chưa sẵn sàng</button>
+      <button id="btn-login" onclick="openLogin()">🔐 Login</button>
+      <button id="btn-sync" disabled onclick="triggerFullSync()">🔄 Đồng bộ</button>
     </div>
   </div>
 
   <!-- TAB 1: TKB -->
   <div id="tab-tkb" class="tab-content active">
-    <div class="status-banner" id="sync-status-text">Nhấn <b>Đăng nhập UTE</b> để kết nối tài khoản sinh viên</div>
+    <div class="status-banner" id="sync-status-text">Nhấn <b>Login</b> để đăng nhập tài khoản sinh viên.</div>
     <div id="tkb-list"></div>
     <div style="height: 54px;"></div>
     <div class="sync-bar">
@@ -117,12 +125,12 @@
         btnSync.disabled = false;
         btnSync.classList.add('btn-sync-ready');
         btnSync.innerText = '🔄 Đồng bộ';
-        statusEl.innerHTML = '✓ Đã đăng nhập HCMUTE. Nhấn <b>Đồng bộ</b> để cập nhật mới nhất.';
+        statusEl.innerHTML = '✓ Đã đăng nhập. Nhấn <b>Đồng bộ</b> để cập nhật TKB, Lịch thi & Điểm.';
       } else {
         btnSync.disabled = true;
         btnSync.classList.remove('btn-sync-ready');
-        btnSync.innerText = '⏳ Chưa sẵn sàng';
-        statusEl.innerHTML = 'Nhấn <b>Đăng nhập UTE</b> để kết nối tài khoản sinh viên';
+        btnSync.innerText = '🔄 Đồng bộ';
+        statusEl.innerHTML = 'Nhấn <b>Login</b> để đăng nhập tài khoản sinh viên.';
       }
     }
 

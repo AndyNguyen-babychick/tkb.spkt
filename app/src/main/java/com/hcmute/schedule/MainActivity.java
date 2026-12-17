@@ -98,6 +98,14 @@ public class MainActivity extends AppCompatActivity {
         });
 
         webView.loadUrl("file:///android_asset/index.html");
+
+        // Tự động kiểm tra xem đã có cookie đăng nhập từ trước chưa để bật sáng nút Đồng bộ
+        webView.postDelayed(() -> {
+            String cookies = CookieManager.getInstance().getCookie("https://online.hcmute.edu.vn");
+            if (cookies != null && !cookies.isEmpty()) {
+                webView.evaluateJavascript("if(window.onLoginCompleted) window.onLoginCompleted();", null);
+            }
+        }, 800);
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -107,7 +115,7 @@ public class MainActivity extends AppCompatActivity {
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
         settings.setAllowFileAccess(true);
-        settings.setCacheMode(WebSettings.LOAD_DEFAULT); // Giữ cache để khỏi đăng nhập lại
+        settings.setCacheMode(WebSettings.LOAD_DEFAULT);
         settings.setSaveFormData(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         settings.setJavaScriptCanOpenWindowsAutomatically(true);
@@ -218,21 +226,30 @@ public class MainActivity extends AppCompatActivity {
                 return false;
             }
 
-            @Override
-            public void onPageFinished(WebView view, String url) {
-                super.onPageFinished(view, url);
-                CookieManager.getInstance().flush();
-                // Đăng nhập thành công -> tự động đóng popup & bật nút Đồng bộ
+            private void checkLoginSuccess(String url) {
                 if (url != null && url.contains("online.hcmute.edu.vn/student") && !url.contains("login")) {
-                    title.setText("Đã đăng nhập ✓");
+                    CookieManager.getInstance().flush();
                     runOnUiThread(() -> {
                         if (loginDialog != null && loginDialog.isShowing()) {
                             loginDialog.dismiss();
                         }
                         webView.evaluateJavascript("if(window.onLoginCompleted) window.onLoginCompleted();", null);
-                        Toast.makeText(MainActivity.this, "Đăng nhập thành công! Nhấn Đồng bộ để tải dữ liệu.", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(MainActivity.this, "Đã đăng nhập! Nhấn Đồng bộ để tải dữ liệu.", Toast.LENGTH_SHORT).show();
                     });
                 }
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                checkLoginSuccess(url);
+            }
+
+            // Bắt thêm cả chuyển trang nội bộ của React SPA (khi URL đổi mà không reload trang)
+            @Override
+            public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+                super.doUpdateVisitedHistory(view, url, isReload);
+                checkLoginSuccess(url);
             }
         });
 
