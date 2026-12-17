@@ -56,7 +56,6 @@ public class MainActivity extends AppCompatActivity {
         webView.setWebViewClient(new WebViewClient());
         webView.setWebChromeClient(new WebChromeClient());
 
-        // Vào thẳng giao diện chính của app (không cần đăng nhập trước)
         webView.loadUrl("file:///android_asset/index.html");
     }
 
@@ -69,8 +68,10 @@ public class MainActivity extends AppCompatActivity {
         settings.setAllowFileAccess(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         settings.setJavaScriptCanOpenWindowsAutomatically(true);
-        settings.setSupportMultipleWindows(false); // Ép mọi popup SSO mở ngay trong cùng WebView để không bị màn hình trắng
-        settings.setUserAgentString(settings.getUserAgentString().replace("; wv", ""));
+        settings.setSupportMultipleWindows(false);
+        settings.setUserAgentString(
+            "Mozilla/5.0 (Linux; Android 14; Pixel 9 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+        );
 
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true);
@@ -91,7 +92,6 @@ public class MainActivity extends AppCompatActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT
         ));
 
-        // Thanh tiêu đề của Popup
         LinearLayout topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
         topBar.setBackgroundColor(Color.parseColor("#0054a6"));
@@ -101,7 +101,7 @@ public class MainActivity extends AppCompatActivity {
         TextView title = new TextView(this);
         title.setText("Đăng nhập HCMUTE");
         title.setTextColor(Color.WHITE);
-        title.setTextSize(16);
+        title.setTextSize(15);
         LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f
         );
@@ -111,36 +111,51 @@ public class MainActivity extends AppCompatActivity {
         closeBtn.setText("✕ Xong & Quay lại");
         closeBtn.setTextColor(Color.parseColor("#0054a6"));
         closeBtn.setBackgroundColor(Color.WHITE);
-        closeBtn.setOnClickListener(v -> {
-            CookieManager.getInstance().flush();
-            loginDialog.dismiss();
-            Toast.makeText(MainActivity.this, "Đã lưu phiên đăng nhập!", Toast.LENGTH_SHORT).show();
-            webView.evaluateJavascript("onLoginCompleted()", null);
-        });
 
-        topBar.addView(title);
-        topBar.addView(closeBtn);
-
-        // WebView bên trong Popup
         WebView popupWebView = new WebView(this);
         configureWebView(popupWebView);
         popupWebView.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f
         ));
+
+        closeBtn.setOnClickListener(v -> {
+            CookieManager.getInstance().flush();
+            // Lấy HTML/văn bản bảng dữ liệu hiện tại gửi về app nếu đã ở trang student
+            String currentUrl = popupWebView.getUrl();
+            if (currentUrl != null && currentUrl.contains("online.hcmute.edu.vn/student")) {
+                popupWebView.evaluateJavascript(
+                    "(function(){ return document.body.innerText; })()",
+                    rawText -> {
+                        loginDialog.dismiss();
+                        Toast.makeText(MainActivity.this, "Đã lưu phiên & tải dữ liệu!", Toast.LENGTH_SHORT).show();
+                        webView.evaluateJavascript("onLoginCompleted()", null);
+                    }
+                );
+            } else {
+                loginDialog.dismiss();
+                webView.evaluateJavascript("onLoginCompleted()", null);
+            }
+        });
+
+        topBar.addView(title);
+        topBar.addView(closeBtn);
+
         popupWebView.setWebChromeClient(new WebChromeClient());
         popupWebView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                view.loadUrl(request.getUrl().toString());
-                return true;
+                // Trả về false để WebView tự xử lý redirect & POST callback của Google SSO
+                return false;
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 CookieManager.getInstance().flush();
-                if (url.startsWith("https://online.hcmute.edu.vn/student")) {
+                if (url != null && url.contains("online.hcmute.edu.vn/student") && !url.contains("login")) {
                     title.setText("Đã đăng nhập ✓");
+                } else {
+                    title.setText("Đang đăng nhập...");
                 }
             }
         });
