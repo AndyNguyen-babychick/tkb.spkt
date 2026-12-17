@@ -260,7 +260,63 @@
     function syncAllExam() {
       examData.forEach(item => addSingleEvent('THI: ' + item.subject, item.room, 'SBD: ' + item.sbd, item.date, item.start, item.end));
     }
+    // Nhận dữ liệu thật từ MainActivity.java sau khi bóc tách xong
+    window.onHcmuteData = function(payload) {
+      if (!payload || !payload.type || !payload.data) return;
 
+      if (payload.type === 'schedules') {
+        const items = payload.data.items || [];
+        if (items.length > 0) {
+          const days = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'CN'];
+          tkbData = items.map(it => ({
+            subject: it.subject + (it.code ? ` (${it.code})` : ''),
+            date: `${days[it.dayIndex] || ''} (${it.weekRange || payload.data.weekRange || ''})`,
+            start: it.periods ? `Tiết ${it.periods}` : '',
+            end: '',
+            room: it.room || 'Online',
+            lecturer: it.lecturer || ''
+          }));
+          renderTKB();
+          document.getElementById('sync-status-text').innerHTML = `✓ Đã cập nhật ${items.length} môn TKB thật`;
+        }
+      }
+
+      if (payload.type === 'exams') {
+        const exams = payload.data || [];
+        if (exams.length > 0) {
+          examData = exams.map(ex => ({
+            subject: ex.subject,
+            date: ex.date,
+            start: ex.time || ex.timeRaw,
+            end: '',
+            room: ex.room,
+            sbd: ex.sbd,
+            type: ex.format || ex.examType
+          }));
+          renderExam();
+        }
+      }
+
+      if (payload.type === 'marks') {
+        const subjects = (payload.data && payload.data.subjects) || [];
+        if (subjects.length > 0) {
+          const grouped = {};
+          subjects.forEach(s => {
+            const key = (s.year === 'Miễn/Chuyển') ? 'Chuyển/Miễn/Bảo Lưu' : `${s.term} ${s.year}`;
+            if (!grouped[key]) grouped[key] = [];
+            grouped[key].push({
+              name: s.name,
+              tc: s.credits,
+              qt: s.letter || '-',
+              thi: s.score4 || '-',
+              tk: parseFloat(s.score10) || 0
+            });
+          });
+          marksData = Object.assign(marksData, grouped);
+          renderMarkSubTabs();
+        }
+      }
+    };
     // Khởi tạo giao diện ngay khi mở app
     renderTKB();
     renderExam();

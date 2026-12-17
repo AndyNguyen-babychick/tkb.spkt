@@ -83,6 +83,15 @@ public class MainActivity extends AppCompatActivity {
         CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true);
     }
 
+    private void handleParsedData(String cleanJson) {
+        runOnUiThread(() -> {
+            // Đẩy trực tiếp JSON vào hàm window.onHcmuteData(...) trong index.html
+            String jsCall = "if (window.onHcmuteData) { window.onHcmuteData(" + cleanJson + "); }";
+            webView.evaluateJavascript(jsCall, null);
+            Toast.makeText(MainActivity.this, "Đã đồng bộ dữ liệu HCMUTE!", Toast.LENGTH_SHORT).show();
+        });
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private void openLoginPopup(String targetUrl) {
         if (loginDialog != null && loginDialog.isShowing()) {
@@ -115,14 +124,13 @@ public class MainActivity extends AppCompatActivity {
         closeBtn.setTextColor(Color.parseColor("#0054a6"));
         closeBtn.setBackgroundColor(Color.WHITE);
 
-        // FrameLayout để xếp chồng popup con của Google SSO lên trên WebView chính
         FrameLayout webContainer = new FrameLayout(this);
         webContainer.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f
         ));
 
         WebView popupWebView = new WebView(this);
-        configureWebView(popupWebView, true); // Bật Multi-Window để giữ window.opener
+        configureWebView(popupWebView, true);
         popupWebView.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
@@ -140,46 +148,37 @@ public class MainActivity extends AppCompatActivity {
                 CookieManager.getInstance().flush();
                 if (url != null && url.contains("online.hcmute.edu.vn/student") && !url.contains("login")) {
                     title.setText("Đã đăng nhập ✓");
-                    @Override
-public void onPageFinished(WebView view, String url) {
-    super.onPageFinished(view, url);
-    if (url == null || !url.contains("online.hcmute.edu.vn")) return;
-
-    try {
-        // 1. Đọc file hcmute_parser.js từ thư mục assets
-        java.io.InputStream is = getAssets().open("hcmute_parser.js");
-        java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(is));
-        StringBuilder sb = new StringBuilder();
-        String line;
-        while ((line = reader.readLine()) != null) {
-            sb.append(line).append("\n");
-        }
-        reader.close();
-        String parserJs = sb.toString();
-
-        // 2. Bơm script vào trang và chờ 2 giây cho React render xong bảng
-        view.evaluateJavascript(parserJs, value -> {
-            view.postDelayed(() -> {
-                view.evaluateJavascript(
-                    "JSON.stringify(window.HcmuteParser.parseCurrentPage())",
-                    result -> {
-                        if (result == null || result.equals("null")) return;
-                        // Bỏ dấu ngoặc kép và escape do WebView trả về
-                        String cleanJson = result;
-                        if (cleanJson.startsWith("\"") && cleanJson.endsWith("\"")) {
-                            cleanJson = cleanJson.substring(1, cleanJson.length() - 1)
-                                .replace("\\\"", "\"")
-                                .replace("\\\\", "\\");
+                    try {
+                        java.io.InputStream is = getAssets().open("hcmute_parser.js");
+                        java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(is));
+                        StringBuilder sb = new StringBuilder();
+                        String line;
+                        while ((line = reader.readLine()) != null) {
+                            sb.append(line).append("\n");
                         }
-                        handleParsedData(cleanJson);
+                        reader.close();
+                        String parserJs = sb.toString();
+
+                        view.evaluateJavascript(parserJs, value -> {
+                            view.postDelayed(() -> {
+                                view.evaluateJavascript(
+                                    "JSON.stringify(window.HcmuteParser.parseCurrentPage())",
+                                    result -> {
+                                        if (result == null || result.equals("null")) return;
+                                        String cleanJson = result;
+                                        if (cleanJson.startsWith("\"") && cleanJson.endsWith("\"")) {
+                                            cleanJson = cleanJson.substring(1, cleanJson.length() - 1)
+                                                .replace("\\\"", "\"")
+                                                .replace("\\\\", "\\");
+                                        }
+                                        handleParsedData(cleanJson);
+                                    }
+                                );
+                            }, 2000);
+                        });
+                    } catch (Exception e) {
+                        e.printStackTrace();
                     }
-                );
-            }, 2000);
-        });
-    } catch (Exception e) {
-        e.printStackTrace();
-    }
-}
                 } else {
                     title.setText("HCMUTE / SSO");
                 }
@@ -189,7 +188,6 @@ public void onPageFinished(WebView view, String url) {
         popupWebView.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
-                // Tạo WebView con cho popup Google/Microsoft SSO
                 WebView childWebView = new WebView(MainActivity.this);
                 configureWebView(childWebView, false);
                 childWebView.setLayoutParams(new FrameLayout.LayoutParams(
@@ -222,7 +220,6 @@ public void onPageFinished(WebView view, String url) {
             CookieManager.getInstance().flush();
             loginDialog.dismiss();
             webView.evaluateJavascript("onLoginCompleted()", null);
-            Toast.makeText(MainActivity.this, "Đã lưu phiên đăng nhập!", Toast.LENGTH_SHORT).show();
         });
 
         webContainer.addView(popupWebView);
