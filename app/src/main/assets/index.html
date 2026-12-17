@@ -6,59 +6,37 @@
   <title>HCMUTE Portal</title>
   <style>
     :root {
-      --primary: #0054a6;
-      --primary-dark: #003d7a;
-      --bg: #f4f6f9;
-      --card: #ffffff;
-      --text: #1e293b;
-      --muted: #64748b;
-      --border: #e2e8f0;
-      --success: #16a34a;
+      --primary: #0054a6; --primary-dark: #003d7a; --bg: #f4f6f9;
+      --card: #ffffff; --text: #1e293b; --muted: #64748b;
+      --border: #e2e8f0; --success: #16a34a;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
     body { background: var(--bg); color: var(--text); padding-bottom: 72px; }
     .header {
-      background: var(--primary); color: #fff; padding: 14px 16px; display: flex;
-      justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10;
+      background: var(--primary); color: #fff; padding: 12px 14px; display: flex;
+      justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10; gap: 8px;
     }
-    .header h1 { font-size: 18px; }
+    .header h1 { font-size: 16px; white-space: nowrap; }
+    .header-actions { display: flex; gap: 6px; }
     .header-actions button {
-      background: rgba(255,255,255,0.2); color: #fff; border: none; padding: 7px 12px;
-      border-radius: 8px; margin-left: 6px; cursor: pointer; font-weight: 600; font-size: 13px;
+      background: rgba(255,255,255,0.2); color: #fff; border: none; padding: 7px 10px;
+      border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 12px; white-space: nowrap;
     }
-    .btn {
-      width: 100%; padding: 13px; border: none; border-radius: 10px; font-weight: 600;
-      font-size: 15px; cursor: pointer; background: var(--primary); color: #fff;
-    }
-    .btn-outline {
-      background: transparent; border: 1px solid var(--primary); color: var(--primary); margin-top: 8px; padding: 8px; font-size: 13px;
-    }
+    .header-actions button.btn-sync-ready { background: var(--success); }
+    .header-actions button:disabled { background: rgba(255,255,255,0.12); color: rgba(255,255,255,0.55); cursor: not-allowed; }
+    .btn { width: 100%; padding: 13px; border: none; border-radius: 10px; font-weight: 600; font-size: 15px; cursor: pointer; background: var(--primary); color: #fff; }
+    .btn-outline { background: transparent; border: 1px solid var(--primary); color: var(--primary); margin-top: 8px; padding: 8px; font-size: 13px; }
     .btn-success { background: var(--success); }
     .tab-content { display: none; padding: 14px; }
     .tab-content.active { display: block; }
-    .card {
-      background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 12px;
-      border: 1px solid var(--border); box-shadow: 0 2px 6px rgba(0,0,0,0.03);
-    }
+    .card { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 12px; border: 1px solid var(--border); }
     .card-title { font-weight: 700; font-size: 15px; color: var(--primary-dark); margin-bottom: 6px; }
     .meta { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
     .sync-bar { position: fixed; bottom: 64px; left: 12px; right: 12px; z-index: 9; }
-    .status-banner {
-      background: #eef5fc; border: 1px solid #bfdbfe; color: var(--primary-dark);
-      padding: 10px 12px; border-radius: 10px; font-size: 13px; margin-bottom: 12px;
-      display: flex; justify-content: space-between; align-items: center;
-    }
-    .sub-tabs {
-      display: flex; overflow-x: auto; gap: 8px; padding: 6px 0 12px;
-      white-space: nowrap; -webkit-overflow-scrolling: touch;
-    }
-    .sub-tab {
-      padding: 8px 14px; border-radius: 20px; border: 1px solid var(--border);
-      background: #fff; font-size: 13px; cursor: pointer; color: var(--muted);
-    }
-    .sub-tab.active {
-      background: var(--primary); color: #fff; border-color: var(--primary); font-weight: 600;
-    }
+    .status-banner { background: #eef5fc; border: 1px solid #bfdbfe; color: var(--primary-dark); padding: 10px 12px; border-radius: 10px; font-size: 13px; margin-bottom: 12px; }
+    .sub-tabs { display: flex; overflow-x: auto; gap: 8px; padding: 6px 0 12px; white-space: nowrap; }
+    .sub-tab { padding: 8px 14px; border-radius: 20px; border: 1px solid var(--border); background: #fff; font-size: 13px; cursor: pointer; color: var(--muted); }
+    .sub-tab.active { background: var(--primary); color: #fff; border-color: var(--primary); font-weight: 600; }
     .summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
     .summary-box { background: #eef5fc; padding: 10px; border-radius: 10px; text-align: center; }
     .summary-box .val { font-size: 18px; font-weight: 800; color: var(--primary); }
@@ -67,14 +45,8 @@
     th, td { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: center; }
     th:first-child, td:first-child { text-align: left; }
     th { background: #f8fafc; font-weight: 600; color: var(--muted); }
-    .bottom-nav {
-      position: fixed; bottom: 0; left: 0; right: 0; height: 58px; background: #fff;
-      border-top: 1px solid var(--border); display: flex; z-index: 20;
-    }
-    .nav-item {
-      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      font-size: 12px; color: var(--muted); cursor: pointer;
-    }
+    .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; height: 58px; background: #fff; border-top: 1px solid var(--border); display: flex; z-index: 20; }
+    .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12px; color: var(--muted); cursor: pointer; }
     .nav-item.active { color: var(--primary); font-weight: 700; }
     .nav-item span { font-size: 18px; margin-bottom: 2px; }
   </style>
@@ -84,15 +56,14 @@
   <div class="header">
     <h1 id="page-title">Thời khóa biểu</h1>
     <div class="header-actions">
-      <button onclick="openSyncPopup()">🔐 Đồng bộ</button>
+      <button id="btn-login" onclick="openLogin()">🔐 Đăng nhập UTE</button>
+      <button id="btn-sync" disabled onclick="triggerFullSync()">⏳ Chưa sẵn sàng</button>
     </div>
   </div>
 
   <!-- TAB 1: TKB -->
   <div id="tab-tkb" class="tab-content active">
-    <div class="status-banner">
-      <span id="sync-status-text">Nhấn <b>Đồng bộ</b> để đăng nhập & lấy dữ liệu thật</span>
-    </div>
+    <div class="status-banner" id="sync-status-text">Nhấn <b>Đăng nhập UTE</b> để kết nối tài khoản sinh viên</div>
     <div id="tkb-list"></div>
     <div style="height: 54px;"></div>
     <div class="sync-bar">
@@ -118,9 +89,7 @@
       <div class="summary-box"><div class="val" id="tc-dat">--</div><div class="lbl">Tín chỉ Đạt</div></div>
     </div>
     <table>
-      <thead>
-        <tr><th>Tên môn học</th><th>TC</th><th>QT</th><th>Thi</th><th>TK</th></tr>
-      </thead>
+      <thead><tr><th>Tên môn học</th><th>TC</th><th>Chữ</th><th>Hệ 4</th><th>Hệ 10</th></tr></thead>
       <tbody id="marks-tbody"></tbody>
     </table>
   </div>
@@ -132,41 +101,152 @@
   </div>
 
   <script>
-    const URLS = {
-      login: 'https://online.hcmute.edu.vn/',
-      tkb: 'https://online.hcmute.edu.vn/student/schedules',
-      exam: 'https://online.hcmute.edu.vn/student/exam',
-      marks: 'https://online.hcmute.edu.vn/student/marks'
+    const LOGIN_URL = 'https://online.hcmute.edu.vn/';
+    const MARK_TABS = ['Chuyển/Miễn/Bảo Lưu', 'HK01 2026-2027', 'HK02 2026-2027', 'HK03 2026-2027'];
+
+    // Khôi phục dữ liệu đã lưu trong localStorage
+    let isLoggedIn = localStorage.getItem('ute_logged_in') === '1';
+    let tkbData = JSON.parse(localStorage.getItem('ute_tkb') || '[]');
+    let examData = JSON.parse(localStorage.getItem('ute_exam') || '[]');
+    let marksData = JSON.parse(localStorage.getItem('ute_marks') || '{}');
+
+    function updateAuthUI() {
+      const btnSync = document.getElementById('btn-sync');
+      const statusEl = document.getElementById('sync-status-text');
+      if (isLoggedIn) {
+        btnSync.disabled = false;
+        btnSync.classList.add('btn-sync-ready');
+        btnSync.innerText = '🔄 Đồng bộ';
+        statusEl.innerHTML = '✓ Đã đăng nhập HCMUTE. Nhấn <b>Đồng bộ</b> để cập nhật mới nhất.';
+      } else {
+        btnSync.disabled = true;
+        btnSync.classList.remove('btn-sync-ready');
+        btnSync.innerText = '⏳ Chưa sẵn sàng';
+        statusEl.innerHTML = 'Nhấn <b>Đăng nhập UTE</b> để kết nối tài khoản sinh viên';
+      }
+    }
+
+    function openLogin() {
+      if (window.AndroidBridge) window.AndroidBridge.openSchoolLogin(LOGIN_URL);
+      else window.open(LOGIN_URL, '_blank');
+    }
+
+    window.onLoginCompleted = function() {
+      isLoggedIn = true;
+      localStorage.setItem('ute_logged_in', '1');
+      updateAuthUI();
     };
 
-    const MARK_TABS = [
-      'Chuyển/Miễn/Bảo Lưu',
-      'HK01 2026-2027', 'HK02 2026-2027', 'HK03 2026-2027',
-      'HK01 2027-2028', 'HK02 2027-2028', 'HK03 2027-2028',
-      'HK01 2028-2029', 'HK02 2028-2029', 'HK03 2028-2029'
-    ];
+    function triggerFullSync() {
+      if (!isLoggedIn) return;
+      document.getElementById('btn-sync').innerText = '⏳ Đang tải...';
+      document.getElementById('sync-status-text').innerHTML = 'Đang đồng bộ TKB, Lịch thi và Bảng điểm...';
+      if (window.AndroidBridge) window.AndroidBridge.startFullSync();
+    }
 
-    let tkbData = [
-      { subject: 'Vật lý đại cương (Điện - Từ)', date: '14/12/2026', start: '18:00', end: '21:30', room: 'A2-301 / Online', lecturer: 'GV. Nguyễn Văn A' },
-      { subject: 'Kinh tế chính trị Mác - Lênin', date: '16/12/2026', start: '18:00', end: '21:30', room: 'Online', lecturer: 'GV. Trần Thị B' }
-    ];
-
-    let examData = [
-      { subject: 'Vật lý đại cương', date: '05/01/2027', start: '18:00', end: '19:30', room: 'A1-204', sbd: '042', type: 'Tự luận' },
-      { subject: 'Kinh tế chính trị Mác - Lênin', date: '09/01/2027', start: '19:30', end: '20:30', room: 'Online', sbd: '015', type: 'Trắc nghiệm' }
-    ];
-
-    let marksData = {
-      'HK01 2026-2027': [
-        { name: 'Vật lý đại cương', tc: 3, qt: 8.5, thi: 8.0, tk: 8.2 },
-        { name: 'KTCT Mác - Lênin', tc: 2, qt: 9.0, thi: 8.0, tk: 8.5 }
-      ]
+    window.onSyncFinished = function() {
+      document.getElementById('btn-sync').innerText = '🔄 Đồng bộ';
+      document.getElementById('sync-status-text').innerHTML = '✓ Đã đồng bộ & lưu toàn bộ dữ liệu lúc ' + new Date().toLocaleTimeString('vi-VN');
     };
 
-    let currentTab = 'tkb';
+    // Tính ngày thực tế gần nhất theo Thứ (dayIndex: 0=T2..6=CN)
+    function getNextDateForDayIndex(dayIndex) {
+      const now = new Date();
+      const currentDay = (now.getDay() + 6) % 7; // 0=T2..6=CN
+      const diff = dayIndex - currentDay;
+      const target = new Date(now);
+      target.setDate(now.getDate() + diff);
+      const dd = String(target.getDate()).padStart(2, '0');
+      const mm = String(target.getMonth() + 1).padStart(2, '0');
+      return `${dd}/${mm}/${target.getFullYear()}`;
+    }
+
+    // Quy đổi tiết HCMUTE sang giờ (VD: "13->16" -> 18:00 - 21:30)
+    const PERIOD_START = {1:'07:00',2:'07:50',3:'08:40',4:'09:40',5:'10:30',6:'11:20',7:'12:30',8:'13:20',9:'14:10',10:'15:10',11:'16:00',12:'16:50',13:'18:00',14:'18:50',15:'19:40',16:'20:30'};
+    const PERIOD_END   = {1:'07:50',2:'08:40',3:'09:30',4:'10:30',5:'11:20',6:'12:10',7:'13:20',8:'14:10',9:'15:00',10:'16:00',11:'16:50',12:'17:40',13:'18:50',14:'19:40',15:'20:30',16:'21:30'};
+
+    function parsePeriodsToTime(periodsStr) {
+      const m = (periodsStr || '').match(/(\d+)\s*->\s*(\d+)/);
+      if (m) {
+        return { start: PERIOD_START[+m[1]] || '18:00', end: PERIOD_END[+m[2]] || '21:30' };
+      }
+      return { start: '18:00', end: '21:30' };
+    }
+
+    function addMinutesToTime(timeStr, mins) {
+      const parts = (timeStr || '07:30').split(':');
+      const h = parseInt(parts[0], 10) || 0;
+      const m = parseInt(parts[1], 10) || 0;
+      const total = h * 60 + m + mins;
+      const eh = String(Math.floor(total / 60) % 24).padStart(2, '0');
+      const em = String(total % 60).padStart(2, '0');
+      return `${eh}:${em}`;
+    }
+
+    window.onHcmuteData = function(payload) {
+      if (!payload || !payload.type || !payload.data) return;
+
+      if (payload.type === 'schedules') {
+        const items = payload.data.items || [];
+        if (items.length > 0) {
+          const days = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'CN'];
+          tkbData = items.map(it => {
+            const times = parsePeriodsToTime(it.periods);
+            return {
+              subject: it.subject + (it.code ? ` (${it.code})` : ''),
+              dayLabel: `${days[it.dayIndex] || ''} (${it.weekRange || payload.data.weekRange || ''})`,
+              date: getNextDateForDayIndex(it.dayIndex),
+              start: times.start,
+              end: times.end,
+              periods: it.periods ? `Tiết ${it.periods}` : '',
+              room: it.room || 'Online',
+              lecturer: it.lecturer || ''
+            };
+          });
+          localStorage.setItem('ute_tkb', JSON.stringify(tkbData));
+          renderTKB();
+        }
+      }
+
+      if (payload.type === 'exams') {
+        const exams = payload.data || [];
+        if (exams.length > 0) {
+          examData = exams.map(ex => {
+            const st = (ex.time || ex.timeRaw || '07:30').replace('g', ':').trim();
+            return {
+              subject: ex.subject,
+              date: (ex.date || '').trim(),
+              start: st,
+              end: addMinutesToTime(st, 90),
+              room: ex.room || '',
+              sbd: ex.sbd || '',
+              type: ex.format || ex.examType || ''
+            };
+          });
+          localStorage.setItem('ute_exam', JSON.stringify(examData));
+          renderExam();
+        }
+      }
+
+      if (payload.type === 'marks') {
+        const subjects = (payload.data && payload.data.subjects) || [];
+        if (subjects.length > 0) {
+          const grouped = {};
+          subjects.forEach(s => {
+            const key = (s.year === 'Miễn/Chuyển') ? 'Chuyển/Miễn/Bảo Lưu' : `${s.term} ${s.year}`;
+            if (!grouped[key]) grouped[key] = [];
+            grouped[key].push({
+              name: s.name, tc: s.credits, qt: s.letter || '-', thi: s.score4 || '-', tk: parseFloat(s.score10) || 0
+            });
+          });
+          marksData = Object.assign(marksData, grouped);
+          localStorage.setItem('ute_marks', JSON.stringify(marksData));
+          renderMarkSubTabs();
+        }
+      }
+    };
 
     function switchTab(tabId, title, el) {
-      currentTab = tabId;
       document.getElementById('page-title').innerText = title;
       document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
       document.getElementById('tab-' + tabId).classList.add('active');
@@ -174,24 +254,16 @@
       el.classList.add('active');
     }
 
-    function openSyncPopup() {
-      const target = URLS[currentTab] || URLS.login;
-      if (window.AndroidBridge) {
-        window.AndroidBridge.openSchoolLogin(target);
-      } else {
-        window.open(target, '_blank');
-      }
-    }
-
-    function onLoginCompleted() {
-      document.getElementById('sync-status-text').innerHTML = '✓ Đã đăng nhập & sẵn sàng đồng bộ từ HCMUTE';
-    }
-
     function renderTKB() {
-      document.getElementById('tkb-list').innerHTML = tkbData.map(item => `
+      const el = document.getElementById('tkb-list');
+      if (tkbData.length === 0) {
+        el.innerHTML = '<div class="card" style="text-align:center;color:#64748b;">Chưa có dữ liệu TKB. Hãy đăng nhập và nhấn Đồng bộ.</div>';
+        return;
+      }
+      el.innerHTML = tkbData.map(item => `
         <div class="card">
           <div class="card-title">${item.subject}</div>
-          <div class="meta">📅 Ngày: ${item.date} | ⏰ ${item.start} - ${item.end}</div>
+          <div class="meta">📅 ${item.dayLabel || item.date} | ⏰ ${item.periods} (${item.start} - ${item.end})</div>
           <div class="meta">📍 Phòng: ${item.room} | 👤 ${item.lecturer}</div>
           <button class="btn btn-outline"
             onclick="addSingleEvent('${item.subject}', '${item.room}', 'TKB - ${item.lecturer}', '${item.date}', '${item.start}', '${item.end}')">
@@ -202,7 +274,12 @@
     }
 
     function renderExam() {
-      document.getElementById('exam-list').innerHTML = examData.map(item => `
+      const el = document.getElementById('exam-list');
+      if (examData.length === 0) {
+        el.innerHTML = '<div class="card" style="text-align:center;color:#64748b;">Chưa có dữ liệu Lịch thi.</div>';
+        return;
+      }
+      el.innerHTML = examData.map(item => `
         <div class="card">
           <div class="card-title">📘 ${item.subject}</div>
           <div class="meta">📅 Ngày thi: ${item.date} | ⏰ ${item.start} - ${item.end}</div>
@@ -216,10 +293,12 @@
     }
 
     function renderMarkSubTabs() {
-      document.getElementById('mark-sub-tabs').innerHTML = MARK_TABS.map((name, idx) => `
-        <div class="sub-tab ${idx === 1 ? 'active' : ''}" onclick="selectMarkTab('${name}', this)">${name}</div>
+      const keys = Object.keys(marksData);
+      const list = keys.length > 0 ? keys : MARK_TABS;
+      document.getElementById('mark-sub-tabs').innerHTML = list.map((name, idx) => `
+        <div class="sub-tab ${idx === 0 ? 'active' : ''}" onclick="selectMarkTab('${name}', this)">${name}</div>
       `).join('');
-      renderMarksTable(MARK_TABS[1]);
+      renderMarksTable(list[0]);
     }
 
     function selectMarkTab(tabName, el) {
@@ -232,7 +311,7 @@
       const rows = marksData[tabName] || [];
       const tbody = document.getElementById('marks-tbody');
       if (rows.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" style="padding:20px;color:#64748b;">Chưa có dữ liệu điểm cho kỳ này</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" style="padding:20px;color:#64748b;">Chưa có dữ liệu điểm</td></tr>';
         document.getElementById('gpa-val').innerText = '--';
         document.getElementById('tc-dk').innerText = '0';
         document.getElementById('tc-dat').innerText = '0';
@@ -243,7 +322,7 @@
         totalTC += r.tc; totalScore += r.tk * r.tc;
         return `<tr><td>${r.name}</td><td>${r.tc}</td><td>${r.qt}</td><td>${r.thi}</td><td><strong>${r.tk}</strong></td></tr>`;
       }).join('');
-      document.getElementById('gpa-val').innerText = (totalScore / totalTC).toFixed(2);
+      document.getElementById('gpa-val').innerText = (totalTC ? (totalScore / totalTC).toFixed(2) : '--');
       document.getElementById('tc-dk').innerText = totalTC;
       document.getElementById('tc-dat').innerText = totalTC;
     }
@@ -260,64 +339,8 @@
     function syncAllExam() {
       examData.forEach(item => addSingleEvent('THI: ' + item.subject, item.room, 'SBD: ' + item.sbd, item.date, item.start, item.end));
     }
-    // Nhận dữ liệu thật từ MainActivity.java sau khi bóc tách xong
-    window.onHcmuteData = function(payload) {
-      if (!payload || !payload.type || !payload.data) return;
 
-      if (payload.type === 'schedules') {
-        const items = payload.data.items || [];
-        if (items.length > 0) {
-          const days = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'CN'];
-          tkbData = items.map(it => ({
-            subject: it.subject + (it.code ? ` (${it.code})` : ''),
-            date: `${days[it.dayIndex] || ''} (${it.weekRange || payload.data.weekRange || ''})`,
-            start: it.periods ? `Tiết ${it.periods}` : '',
-            end: '',
-            room: it.room || 'Online',
-            lecturer: it.lecturer || ''
-          }));
-          renderTKB();
-          document.getElementById('sync-status-text').innerHTML = `✓ Đã cập nhật ${items.length} môn TKB thật`;
-        }
-      }
-
-      if (payload.type === 'exams') {
-        const exams = payload.data || [];
-        if (exams.length > 0) {
-          examData = exams.map(ex => ({
-            subject: ex.subject,
-            date: ex.date,
-            start: ex.time || ex.timeRaw,
-            end: '',
-            room: ex.room,
-            sbd: ex.sbd,
-            type: ex.format || ex.examType
-          }));
-          renderExam();
-        }
-      }
-
-      if (payload.type === 'marks') {
-        const subjects = (payload.data && payload.data.subjects) || [];
-        if (subjects.length > 0) {
-          const grouped = {};
-          subjects.forEach(s => {
-            const key = (s.year === 'Miễn/Chuyển') ? 'Chuyển/Miễn/Bảo Lưu' : `${s.term} ${s.year}`;
-            if (!grouped[key]) grouped[key] = [];
-            grouped[key].push({
-              name: s.name,
-              tc: s.credits,
-              qt: s.letter || '-',
-              thi: s.score4 || '-',
-              tk: parseFloat(s.score10) || 0
-            });
-          });
-          marksData = Object.assign(marksData, grouped);
-          renderMarkSubTabs();
-        }
-      }
-    };
-    // Khởi tạo giao diện ngay khi mở app
+    updateAuthUI();
     renderTKB();
     renderExam();
     renderMarkSubTabs();

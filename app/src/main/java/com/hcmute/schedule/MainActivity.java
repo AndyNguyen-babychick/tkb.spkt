@@ -10,6 +10,7 @@ import android.os.Bundle;
 import android.os.Message;
 import android.provider.CalendarContract;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
@@ -28,6 +29,9 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
@@ -35,8 +39,16 @@ import java.util.Locale;
 public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
+    private WebView bgSyncWebView; // WebView chạy ngầm để đồng bộ 3 trang
     private Dialog loginDialog;
     private static final int CALENDAR_PERMISSION_CODE = 100;
+
+    private final String[] SYNC_URLS = new String[] {
+        "https://online.hcmute.edu.vn/student/schedules",
+        "https://online.hcmute.edu.vn/student/exam",
+        "https://online.hcmute.edu.vn/student/marks"
+    };
+    private int syncIndex = 0;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -58,6 +70,33 @@ public class MainActivity extends AppCompatActivity {
         webView.setWebViewClient(new WebViewClient());
         webView.setWebChromeClient(new WebChromeClient());
 
+        // Khởi tạo WebView ẩn dùng để đồng bộ ngầm sau khi đã đăng nhập
+        bgSyncWebView = new WebView(this);
+        configureWebView(bgSyncWebView, false);
+        bgSyncWebView.setVisibility(View.GONE);
+        bgSyncWebView.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                if (url == null || !url.contains("online.hcmute.edu.vn/student")) return;
+
+                injectParserAndExtract(view, json -> {
+                    if (json != null && !json.equals("null")) {
+                        handleParsedData(json);
+                    }
+                    syncIndex++;
+                    if (syncIndex < SYNC_URLS.length) {
+                        bgSyncWebView.loadUrl(SYNC_URLS[syncIndex]);
+                    } else {
+                        runOnUiThread(() -> {
+                            webView.evaluateJavascript("if(window.onSyncFinished) window.onSyncFinished();", null);
+                            Toast.makeText(MainActivity.this, "Đã đồng bộ xong TKB, Lịch thi & Điểm!", Toast.LENGTH_SHORT).show();
+                        });
+                    }
+                });
+            }
+        });
+
         webView.loadUrl("file:///android_asset/index.html");
     }
 
@@ -68,6 +107,8 @@ public class MainActivity extends AppCompatActivity {
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
         settings.setAllowFileAccess(true);
+        settings.setCacheMode(WebSettings.LOAD_DEFAULT); // Giữ cache để khỏi đăng nhập lại
+        settings.setSaveFormData(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         settings.setJavaScriptCanOpenWindowsAutomatically(true);
         settings.setSupportMultipleWindows(supportMultiWindow);
@@ -83,12 +124,52 @@ public class MainActivity extends AppCompatActivity {
         CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true);
     }
 
+    private interface ExtractCallback {
+        void onResult(String cleanJson);
+    }
+
+    private void injectParserAndExtract(WebView view, ExtractCallback callback) {
+        try {
+            InputStream is = getAssets().open("hcmute_parser.js");
+            BufferedReader reader = new BufferedReader(new InputStreamReader(is));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = reader.readLine()) != null) {
+                sb.append(line).append("\n");
+            }
+            reader.close();
+            String parserJs = sb.toString();
+
+            view.evaluateJavascript(parserJs, value -> {
+                view.postDelayed(() -> {
+                    view.evaluateJavascript(
+                        "JSON.stringify(window.HcmuteParser.parseCurrentPage())",
+                        result -> {
+                            if (result == null || result.equals("null")) {
+                                callback.onResult(null);
+                                return;
+                            }
+                            String cleanJson = result;
+                            if (cleanJson.startsWith("\"") && cleanJson.endsWith("\"")) {
+                                cleanJson = cleanJson.substring(1, cleanJson.length() - 1)
+                                    .replace("\\\"", "\"")
+                                    .replace("\\\\", "\\");
+                            }
+                            callback.onResult(cleanJson);
+                        }
+                    );
+                }, 2500);
+            });
+        } catch (Exception e) {
+            e.printStackTrace();
+            callback.onResult(null);
+        }
+    }
+
     private void handleParsedData(String cleanJson) {
         runOnUiThread(() -> {
-            // Đẩy trực tiếp JSON vào hàm window.onHcmuteData(...) trong index.html
             String jsCall = "if (window.onHcmuteData) { window.onHcmuteData(" + cleanJson + "); }";
             webView.evaluateJavascript(jsCall, null);
-            Toast.makeText(MainActivity.this, "Đã đồng bộ dữ liệu HCMUTE!", Toast.LENGTH_SHORT).show();
         });
     }
 
@@ -103,9 +184,7 @@ public class MainActivity extends AppCompatActivity {
         LinearLayout container = new LinearLayout(this);
         container.setOrientation(LinearLayout.VERTICAL);
         container.setLayoutParams(new ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-        ));
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         LinearLayout topBar = new LinearLayout(this);
         topBar.setOrientation(LinearLayout.HORIZONTAL);
@@ -120,21 +199,18 @@ public class MainActivity extends AppCompatActivity {
         title.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
 
         Button closeBtn = new Button(this);
-        closeBtn.setText("✕ Xong & Quay lại");
+        closeBtn.setText("✕ Đóng");
         closeBtn.setTextColor(Color.parseColor("#0054a6"));
         closeBtn.setBackgroundColor(Color.WHITE);
 
         FrameLayout webContainer = new FrameLayout(this);
         webContainer.setLayoutParams(new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f
-        ));
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f));
 
         WebView popupWebView = new WebView(this);
         configureWebView(popupWebView, true);
         popupWebView.setLayoutParams(new FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-        ));
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         popupWebView.setWebViewClient(new WebViewClient() {
             @Override
@@ -146,41 +222,16 @@ public class MainActivity extends AppCompatActivity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 CookieManager.getInstance().flush();
+                // Đăng nhập thành công -> tự động đóng popup & bật nút Đồng bộ
                 if (url != null && url.contains("online.hcmute.edu.vn/student") && !url.contains("login")) {
                     title.setText("Đã đăng nhập ✓");
-                    try {
-                        java.io.InputStream is = getAssets().open("hcmute_parser.js");
-                        java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(is));
-                        StringBuilder sb = new StringBuilder();
-                        String line;
-                        while ((line = reader.readLine()) != null) {
-                            sb.append(line).append("\n");
+                    runOnUiThread(() -> {
+                        if (loginDialog != null && loginDialog.isShowing()) {
+                            loginDialog.dismiss();
                         }
-                        reader.close();
-                        String parserJs = sb.toString();
-
-                        view.evaluateJavascript(parserJs, value -> {
-                            view.postDelayed(() -> {
-                                view.evaluateJavascript(
-                                    "JSON.stringify(window.HcmuteParser.parseCurrentPage())",
-                                    result -> {
-                                        if (result == null || result.equals("null")) return;
-                                        String cleanJson = result;
-                                        if (cleanJson.startsWith("\"") && cleanJson.endsWith("\"")) {
-                                            cleanJson = cleanJson.substring(1, cleanJson.length() - 1)
-                                                .replace("\\\"", "\"")
-                                                .replace("\\\\", "\\");
-                                        }
-                                        handleParsedData(cleanJson);
-                                    }
-                                );
-                            }, 2000);
-                        });
-                    } catch (Exception e) {
-                        e.printStackTrace();
-                    }
-                } else {
-                    title.setText("HCMUTE / SSO");
+                        webView.evaluateJavascript("if(window.onLoginCompleted) window.onLoginCompleted();", null);
+                        Toast.makeText(MainActivity.this, "Đăng nhập thành công! Nhấn Đồng bộ để tải dữ liệu.", Toast.LENGTH_SHORT).show();
+                    });
                 }
             }
         });
@@ -191,14 +242,10 @@ public class MainActivity extends AppCompatActivity {
                 WebView childWebView = new WebView(MainActivity.this);
                 configureWebView(childWebView, false);
                 childWebView.setLayoutParams(new FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                ));
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                 childWebView.setWebViewClient(new WebViewClient() {
                     @Override
-                    public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
-                        return false;
-                    }
+                    public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) { return false; }
                 });
                 childWebView.setWebChromeClient(new WebChromeClient() {
                     @Override
@@ -207,7 +254,6 @@ public class MainActivity extends AppCompatActivity {
                         window.destroy();
                     }
                 });
-
                 webContainer.addView(childWebView);
                 WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
                 transport.setWebView(childWebView);
@@ -219,7 +265,6 @@ public class MainActivity extends AppCompatActivity {
         closeBtn.setOnClickListener(v -> {
             CookieManager.getInstance().flush();
             loginDialog.dismiss();
-            webView.evaluateJavascript("onLoginCompleted()", null);
         });
 
         webContainer.addView(popupWebView);
@@ -230,7 +275,6 @@ public class MainActivity extends AppCompatActivity {
 
         loginDialog.setContentView(container);
         loginDialog.show();
-
         popupWebView.loadUrl(targetUrl);
     }
 
@@ -242,16 +286,19 @@ public class MainActivity extends AppCompatActivity {
         }
 
         @JavascriptInterface
-        public void fetchPage(String targetUrl) {
-            runOnUiThread(() -> openLoginPopup(targetUrl));
+        public void startFullSync() {
+            runOnUiThread(() -> {
+                syncIndex = 0;
+                bgSyncWebView.loadUrl(SYNC_URLS[0]);
+            });
         }
 
         @JavascriptInterface
         public void addCalendarEvent(String title, String location, String description, String dateStr, String startTime, String endTime) {
             try {
                 SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault());
-                Date startDate = sdf.parse(dateStr + " " + startTime);
-                Date endDate = sdf.parse(dateStr + " " + endTime);
+                Date startDate = sdf.parse(dateStr.trim() + " " + startTime.trim());
+                Date endDate = sdf.parse(dateStr.trim() + " " + endTime.trim());
 
                 if (startDate == null || endDate == null) {
                     showToast("Sai định dạng ngày giờ: " + dateStr);
