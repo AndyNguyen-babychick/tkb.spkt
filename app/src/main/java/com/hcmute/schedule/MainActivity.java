@@ -2,15 +2,24 @@ package com.hcmute.schedule;
 
 import android.Manifest;
 import android.annotation.SuppressLint;
+import android.app.Dialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Color;
 import android.os.Bundle;
 import android.provider.CalendarContract;
+import android.view.Gravity;
+import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -24,6 +33,7 @@ import java.util.Locale;
 public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
+    private Dialog loginDialog;
     private static final int CALENDAR_PERMISSION_CODE = 100;
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -41,46 +51,119 @@ public class MainActivity extends AppCompatActivity {
                     CALENDAR_PERMISSION_CODE);
         }
 
-        WebSettings settings = webView.getSettings();
+        configureWebView(webView);
+        webView.addJavascriptInterface(new WebAppInterface(), "AndroidBridge");
+        webView.setWebViewClient(new WebViewClient());
+        webView.setWebChromeClient(new WebChromeClient());
+
+        // Vào thẳng giao diện chính của app (không cần đăng nhập trước)
+        webView.loadUrl("file:///android_asset/index.html");
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private void configureWebView(WebView wv) {
+        WebSettings settings = wv.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setDatabaseEnabled(true);
         settings.setAllowFileAccess(true);
+        settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        settings.setJavaScriptCanOpenWindowsAutomatically(true);
+        settings.setSupportMultipleWindows(false); // Ép mọi popup SSO mở ngay trong cùng WebView để không bị màn hình trắng
         settings.setUserAgentString(settings.getUserAgentString().replace("; wv", ""));
 
         CookieManager.getInstance().setAcceptCookie(true);
-        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true);
+    }
 
-        webView.addJavascriptInterface(new WebAppInterface(), "AndroidBridge");
+    @SuppressLint("SetJavaScriptEnabled")
+    private void openLoginPopup(String targetUrl) {
+        if (loginDialog != null && loginDialog.isShowing()) {
+            loginDialog.dismiss();
+        }
 
-        webView.setWebViewClient(new WebViewClient() {
+        loginDialog = new Dialog(this, android.R.style.Theme_Light_NoTitleBar_Fullscreen);
+
+        LinearLayout container = new LinearLayout(this);
+        container.setOrientation(LinearLayout.VERTICAL);
+        container.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
+
+        // Thanh tiêu đề của Popup
+        LinearLayout topBar = new LinearLayout(this);
+        topBar.setOrientation(LinearLayout.HORIZONTAL);
+        topBar.setBackgroundColor(Color.parseColor("#0054a6"));
+        topBar.setPadding(24, 24, 24, 24);
+        topBar.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView title = new TextView(this);
+        title.setText("Đăng nhập HCMUTE");
+        title.setTextColor(Color.WHITE);
+        title.setTextSize(16);
+        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f
+        );
+        title.setLayoutParams(titleParams);
+
+        Button closeBtn = new Button(this);
+        closeBtn.setText("✕ Xong & Quay lại");
+        closeBtn.setTextColor(Color.parseColor("#0054a6"));
+        closeBtn.setBackgroundColor(Color.WHITE);
+        closeBtn.setOnClickListener(v -> {
+            CookieManager.getInstance().flush();
+            loginDialog.dismiss();
+            Toast.makeText(MainActivity.this, "Đã lưu phiên đăng nhập!", Toast.LENGTH_SHORT).show();
+            webView.evaluateJavascript("onLoginCompleted()", null);
+        });
+
+        topBar.addView(title);
+        topBar.addView(closeBtn);
+
+        // WebView bên trong Popup
+        WebView popupWebView = new WebView(this);
+        configureWebView(popupWebView);
+        popupWebView.setLayoutParams(new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f
+        ));
+        popupWebView.setWebChromeClient(new WebChromeClient());
+        popupWebView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                view.loadUrl(request.getUrl().toString());
+                return true;
+            }
+
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
+                CookieManager.getInstance().flush();
                 if (url.startsWith("https://online.hcmute.edu.vn/student")) {
-                    Toast.makeText(MainActivity.this, "Đăng nhập thành công! Đang đồng bộ...", Toast.LENGTH_SHORT).show();
+                    title.setText("Đã đăng nhập ✓");
                 }
             }
         });
 
-        webView.loadUrl("file:///android_asset/index.html");
+        container.addView(topBar);
+        container.addView(popupWebView);
+
+        loginDialog.setContentView(container);
+        loginDialog.show();
+
+        popupWebView.loadUrl(targetUrl);
     }
 
     public class WebAppInterface {
 
         @JavascriptInterface
-        public void openSchoolLogin() {
-            runOnUiThread(() -> webView.loadUrl("https://online.hcmute.edu.vn/"));
-        }
-
-        @JavascriptInterface
-        public void loadAppHome() {
-            runOnUiThread(() -> webView.loadUrl("file:///android_asset/index.html"));
+        public void openSchoolLogin(String url) {
+            runOnUiThread(() -> openLoginPopup(url));
         }
 
         @JavascriptInterface
         public void fetchPage(String targetUrl) {
-            runOnUiThread(() -> webView.loadUrl(targetUrl));
+            runOnUiThread(() -> openLoginPopup(targetUrl));
         }
 
         @JavascriptInterface
@@ -117,7 +200,9 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     public void onBackPressed() {
-        if (webView.canGoBack()) {
+        if (loginDialog != null && loginDialog.isShowing()) {
+            loginDialog.dismiss();
+        } else if (webView.canGoBack()) {
             webView.goBack();
         } else {
             super.onBackPressed();
