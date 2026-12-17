@@ -7,6 +7,8 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Message;
 import android.provider.CalendarContract;
 import android.view.Gravity;
@@ -39,7 +41,7 @@ import java.util.Locale;
 public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
-    private WebView bgSyncWebView; // WebView chạy ngầm để đồng bộ 3 trang
+    private WebView bgSyncWebView;
     private Dialog loginDialog;
     private static final int CALENDAR_PERMISSION_CODE = 100;
 
@@ -48,15 +50,42 @@ public class MainActivity extends AppCompatActivity {
         "https://online.hcmute.edu.vn/student/exam",
         "https://online.hcmute.edu.vn/student/marks"
     };
+    private final String[] SYNC_LABELS = new String[] {
+        "TKB (1/3)",
+        "Lịch thi (2/3)",
+        "Bảng điểm (3/3)"
+    };
     private int syncIndex = 0;
+    private boolean isSyncing = false;
+    private boolean pageHandled = false;
+    private final Handler syncHandler = new Handler(Looper.getMainLooper());
+    private Runnable syncTimeoutRunnable;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        // Dùng FrameLayout để gắn cả webView chính và bgSyncWebView vào màn hình thật
+        // (WebView không gắn vào layout sẽ bị Android đóng băng JS/React)
+        FrameLayout rootLayout = new FrameLayout(this);
+        rootLayout.setLayoutParams(new ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        bgSyncWebView = new WebView(this);
+        configureWebView(bgSyncWebView, false);
+        bgSyncWebView.setAlpha(0f); // Ẩn bằng alpha=0 để WebView vẫn render bình thường
+        bgSyncWebView.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
         webView = new WebView(this);
-        setContentView(webView);
+        configureWebView(webView, false);
+        webView.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        rootLayout.addView(bgSyncWebView);
+        rootLayout.addView(webView);
+        setContentView(rootLayout);
 
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_CALENDAR)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -65,47 +94,82 @@ public class MainActivity extends AppCompatActivity {
                     CALENDAR_PERMISSION_CODE);
         }
 
-        configureWebView(webView, false);
         webView.addJavascriptInterface(new WebAppInterface(), "AndroidBridge");
         webView.setWebViewClient(new WebViewClient());
         webView.setWebChromeClient(new WebChromeClient());
 
-        // Khởi tạo WebView ẩn dùng để đồng bộ ngầm sau khi đã đăng nhập
-        bgSyncWebView = new WebView(this);
-        configureWebView(bgSyncWebView, false);
-        bgSyncWebView.setVisibility(View.GONE);
         bgSyncWebView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
+                if (!isSyncing || pageHandled) return;
                 if (url == null || !url.contains("online.hcmute.edu.vn/student")) return;
+
+                pageHandled = true;
+                cancelPageTimeout();
 
                 injectParserAndExtract(view, json -> {
                     if (json != null && !json.equals("null")) {
                         handleParsedData(json);
                     }
-                    syncIndex++;
-                    if (syncIndex < SYNC_URLS.length) {
-                        bgSyncWebView.loadUrl(SYNC_URLS[syncIndex]);
-                    } else {
-                        runOnUiThread(() -> {
-                            webView.evaluateJavascript("if(window.onSyncFinished) window.onSyncFinished();", null);
-                            Toast.makeText(MainActivity.this, "Đã đồng bộ xong TKB, Lịch thi & Điểm!", Toast.LENGTH_SHORT).show();
-                        });
-                    }
+                    nextSyncStep();
                 });
             }
         });
 
         webView.loadUrl("file:///android_asset/index.html");
 
-        // Tự động kiểm tra xem đã có cookie đăng nhập từ trước chưa để bật sáng nút Đồng bộ
         webView.postDelayed(() -> {
             String cookies = CookieManager.getInstance().getCookie("https://online.hcmute.edu.vn");
             if (cookies != null && !cookies.isEmpty()) {
                 webView.evaluateJavascript("if(window.onLoginCompleted) window.onLoginCompleted();", null);
             }
         }, 800);
+    }
+
+    private void loadCurrentSyncPage() {
+        if (syncIndex >= SYNC_URLS.length) {
+            isSyncing = false;
+            cancelPageTimeout();
+            runOnUiThread(() -> {
+                webView.evaluateJavascript("if(window.onSyncFinished) window.onSyncFinished();", null);
+                Toast.makeText(MainActivity.this, "Đã đồng bộ xong TKB, Lịch thi & Điểm!", Toast.LENGTH_SHORT).show();
+            });
+            return;
+        }
+
+        pageHandled = false;
+        String label = SYNC_LABELS[syncIndex];
+        runOnUiThread(() -> {
+            webView.evaluateJavascript(
+                "var s=document.getElementById('sync-status-text'); if(s) s.innerHTML='⏳ Đang tải " + label + "...';",
+                null
+            );
+        });
+
+        // Timeout 12s mỗi trang để tránh treo nút Đang tải...
+        cancelPageTimeout();
+        syncTimeoutRunnable = () -> {
+            if (isSyncing && !pageHandled) {
+                pageHandled = true;
+                nextSyncStep();
+            }
+        };
+        syncHandler.postDelayed(syncTimeoutRunnable, 12000);
+
+        bgSyncWebView.loadUrl(SYNC_URLS[syncIndex]);
+    }
+
+    private void nextSyncStep() {
+        syncIndex++;
+        loadCurrentSyncPage();
+    }
+
+    private void cancelPageTimeout() {
+        if (syncTimeoutRunnable != null) {
+            syncHandler.removeCallbacks(syncTimeoutRunnable);
+            syncTimeoutRunnable = null;
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -149,6 +213,7 @@ public class MainActivity extends AppCompatActivity {
             String parserJs = sb.toString();
 
             view.evaluateJavascript(parserJs, value -> {
+                // Chờ 3 giây để React SPA vẽ xong bảng dữ liệu
                 view.postDelayed(() -> {
                     view.evaluateJavascript(
                         "JSON.stringify(window.HcmuteParser.parseCurrentPage())",
@@ -166,7 +231,7 @@ public class MainActivity extends AppCompatActivity {
                             callback.onResult(cleanJson);
                         }
                     );
-                }, 2500);
+                }, 3000);
             });
         } catch (Exception e) {
             e.printStackTrace();
@@ -245,7 +310,6 @@ public class MainActivity extends AppCompatActivity {
                 checkLoginSuccess(url);
             }
 
-            // Bắt thêm cả chuyển trang nội bộ của React SPA (khi URL đổi mà không reload trang)
             @Override
             public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
                 super.doUpdateVisitedHistory(view, url, isReload);
@@ -305,8 +369,10 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void startFullSync() {
             runOnUiThread(() -> {
+                if (isSyncing) return;
+                isSyncing = true;
                 syncIndex = 0;
-                bgSyncWebView.loadUrl(SYNC_URLS[0]);
+                loadCurrentSyncPage();
             });
         }
 
