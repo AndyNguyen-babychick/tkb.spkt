@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.os.Message;
 import android.provider.CalendarContract;
 import android.view.Gravity;
 import android.view.ViewGroup;
@@ -18,6 +19,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -51,7 +53,7 @@ public class MainActivity extends AppCompatActivity {
                     CALENDAR_PERMISSION_CODE);
         }
 
-        configureWebView(webView);
+        configureWebView(webView, false);
         webView.addJavascriptInterface(new WebAppInterface(), "AndroidBridge");
         webView.setWebViewClient(new WebViewClient());
         webView.setWebChromeClient(new WebChromeClient());
@@ -60,7 +62,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private void configureWebView(WebView wv) {
+    private void configureWebView(WebView wv, boolean supportMultiWindow) {
         WebSettings settings = wv.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -68,9 +70,13 @@ public class MainActivity extends AppCompatActivity {
         settings.setAllowFileAccess(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         settings.setJavaScriptCanOpenWindowsAutomatically(true);
-        settings.setSupportMultipleWindows(false);
+        settings.setSupportMultipleWindows(supportMultiWindow);
+        settings.setLoadWithOverviewMode(true);
+        settings.setUseWideViewPort(true);
+        settings.setBuiltInZoomControls(true);
+        settings.setDisplayZoomControls(false);
         settings.setUserAgentString(
-            "Mozilla/5.0 (Linux; Android 14; Pixel 9 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+            "Mozilla/5.0 (Linux; Android 14; Pixel 9 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
         );
 
         CookieManager.getInstance().setAcceptCookie(true);
@@ -102,49 +108,29 @@ public class MainActivity extends AppCompatActivity {
         title.setText("Đăng nhập HCMUTE");
         title.setTextColor(Color.WHITE);
         title.setTextSize(15);
-        LinearLayout.LayoutParams titleParams = new LinearLayout.LayoutParams(
-                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f
-        );
-        title.setLayoutParams(titleParams);
+        title.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
 
         Button closeBtn = new Button(this);
         closeBtn.setText("✕ Xong & Quay lại");
         closeBtn.setTextColor(Color.parseColor("#0054a6"));
         closeBtn.setBackgroundColor(Color.WHITE);
 
-        WebView popupWebView = new WebView(this);
-        configureWebView(popupWebView);
-        popupWebView.setLayoutParams(new LinearLayout.LayoutParams(
+        // FrameLayout để xếp chồng popup con của Google SSO lên trên WebView chính
+        FrameLayout webContainer = new FrameLayout(this);
+        webContainer.setLayoutParams(new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f
         ));
 
-        closeBtn.setOnClickListener(v -> {
-            CookieManager.getInstance().flush();
-            // Lấy HTML/văn bản bảng dữ liệu hiện tại gửi về app nếu đã ở trang student
-            String currentUrl = popupWebView.getUrl();
-            if (currentUrl != null && currentUrl.contains("online.hcmute.edu.vn/student")) {
-                popupWebView.evaluateJavascript(
-                    "(function(){ return document.body.innerText; })()",
-                    rawText -> {
-                        loginDialog.dismiss();
-                        Toast.makeText(MainActivity.this, "Đã lưu phiên & tải dữ liệu!", Toast.LENGTH_SHORT).show();
-                        webView.evaluateJavascript("onLoginCompleted()", null);
-                    }
-                );
-            } else {
-                loginDialog.dismiss();
-                webView.evaluateJavascript("onLoginCompleted()", null);
-            }
-        });
+        WebView popupWebView = new WebView(this);
+        configureWebView(popupWebView, true); // Bật Multi-Window để giữ window.opener
+        popupWebView.setLayoutParams(new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+        ));
 
-        topBar.addView(title);
-        topBar.addView(closeBtn);
-
-        popupWebView.setWebChromeClient(new WebChromeClient());
         popupWebView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-                // Trả về false để WebView tự xử lý redirect & POST callback của Google SSO
                 return false;
             }
 
@@ -155,13 +141,55 @@ public class MainActivity extends AppCompatActivity {
                 if (url != null && url.contains("online.hcmute.edu.vn/student") && !url.contains("login")) {
                     title.setText("Đã đăng nhập ✓");
                 } else {
-                    title.setText("Đang đăng nhập...");
+                    title.setText("HCMUTE / SSO");
                 }
             }
         });
 
+        popupWebView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
+                // Tạo WebView con cho popup Google/Microsoft SSO
+                WebView childWebView = new WebView(MainActivity.this);
+                configureWebView(childWebView, false);
+                childWebView.setLayoutParams(new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                ));
+                childWebView.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
+                        return false;
+                    }
+                });
+                childWebView.setWebChromeClient(new WebChromeClient() {
+                    @Override
+                    public void onCloseWindow(WebView window) {
+                        webContainer.removeView(window);
+                        window.destroy();
+                    }
+                });
+
+                webContainer.addView(childWebView);
+                WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
+                transport.setWebView(childWebView);
+                resultMsg.sendToTarget();
+                return true;
+            }
+        });
+
+        closeBtn.setOnClickListener(v -> {
+            CookieManager.getInstance().flush();
+            loginDialog.dismiss();
+            webView.evaluateJavascript("onLoginCompleted()", null);
+            Toast.makeText(MainActivity.this, "Đã lưu phiên đăng nhập!", Toast.LENGTH_SHORT).show();
+        });
+
+        webContainer.addView(popupWebView);
+        topBar.addView(title);
+        topBar.addView(closeBtn);
         container.addView(topBar);
-        container.addView(popupWebView);
+        container.addView(webContainer);
 
         loginDialog.setContentView(container);
         loginDialog.show();
