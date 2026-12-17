@@ -140,6 +140,46 @@ public class MainActivity extends AppCompatActivity {
                 CookieManager.getInstance().flush();
                 if (url != null && url.contains("online.hcmute.edu.vn/student") && !url.contains("login")) {
                     title.setText("Đã đăng nhập ✓");
+                    @Override
+public void onPageFinished(WebView view, String url) {
+    super.onPageFinished(view, url);
+    if (url == null || !url.contains("online.hcmute.edu.vn")) return;
+
+    try {
+        // 1. Đọc file hcmute_parser.js từ thư mục assets
+        java.io.InputStream is = getAssets().open("hcmute_parser.js");
+        java.io.BufferedReader reader = new java.io.BufferedReader(new java.io.InputStreamReader(is));
+        StringBuilder sb = new StringBuilder();
+        String line;
+        while ((line = reader.readLine()) != null) {
+            sb.append(line).append("\n");
+        }
+        reader.close();
+        String parserJs = sb.toString();
+
+        // 2. Bơm script vào trang và chờ 2 giây cho React render xong bảng
+        view.evaluateJavascript(parserJs, value -> {
+            view.postDelayed(() -> {
+                view.evaluateJavascript(
+                    "JSON.stringify(window.HcmuteParser.parseCurrentPage())",
+                    result -> {
+                        if (result == null || result.equals("null")) return;
+                        // Bỏ dấu ngoặc kép và escape do WebView trả về
+                        String cleanJson = result;
+                        if (cleanJson.startsWith("\"") && cleanJson.endsWith("\"")) {
+                            cleanJson = cleanJson.substring(1, cleanJson.length() - 1)
+                                .replace("\\\"", "\"")
+                                .replace("\\\\", "\\");
+                        }
+                        handleParsedData(cleanJson);
+                    }
+                );
+            }, 2000);
+        });
+    } catch (Exception e) {
+        e.printStackTrace();
+    }
+}
                 } else {
                     title.setText("HCMUTE / SSO");
                 }
