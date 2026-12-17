@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HCMUTE Portal</title>
+  <style>
+    :root {
+      --primary: #0054a6;
+      --primary-dark: #003d7a;
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --success: #16a34a;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 72px; }
+    #login-screen {
+      min-height: 100vh; display: flex; flex-direction: column; justify-content: center;
+      padding: 24px; background: linear-gradient(135deg, #0054a6, #002b5c); color: #fff;
+    }
+    .login-card {
+      background: #fff; color: var(--text); padding: 28px 20px; border-radius: 16px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.2);
+    }
+    .logo { text-align: center; font-weight: 800; font-size: 22px; color: var(--primary); margin-bottom: 6px; }
+    .subtitle { text-align: center; font-size: 13px; color: var(--muted); margin-bottom: 20px; }
+    .input-group { margin-bottom: 14px; }
+    .input-group input {
+      width: 100%; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; font-size: 15px;
+    }
+    .btn {
+      width: 100%; padding: 13px; border: none; border-radius: 10px; font-weight: 600;
+      font-size: 15px; cursor: pointer; background: var(--primary); color: #fff;
+    }
+    .btn-outline {
+      background: transparent; border: 1px solid var(--primary); color: var(--primary); margin-top: 10px;
+    }
+    .btn-success { background: var(--success); }
+    .header {
+      background: var(--primary); color: #fff; padding: 14px 16px; display: flex;
+      justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10;
+    }
+    .header h1 { font-size: 18px; }
+    .header-actions button {
+      background: rgba(255,255,255,0.2); color: #fff; border: none; padding: 6px 10px;
+      border-radius: 8px; margin-left: 6px; cursor: pointer;
+    }
+    .tab-content { display: none; padding: 14px; }
+    .tab-content.active { display: block; }
+    .card {
+      background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 12px;
+      border: 1px solid var(--border); box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+    }
+    .card-title { font-weight: 700; font-size: 15px; color: var(--primary-dark); margin-bottom: 6px; }
+    .meta { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+    .sync-bar { position: fixed; bottom: 64px; left: 12px; right: 12px; z-index: 9; }
+    .sub-tabs {
+      display: flex; overflow-x: auto; gap: 8px; padding: 10px 0 12px;
+      white-space: nowrap; -webkit-overflow-scrolling: touch;
+    }
+    .sub-tab {
+      padding: 8px 14px; border-radius: 20px; border: 1px solid var(--border);
+      background: #fff; font-size: 13px; cursor: pointer; color: var(--muted);
+    }
+    .sub-tab.active {
+      background: var(--primary); color: #fff; border-color: var(--primary); font-weight: 600;
+    }
+    .summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .summary-box { background: #eef5fc; padding: 10px; border-radius: 10px; text-align: center; }
+    .summary-box .val { font-size: 18px; font-weight: 800; color: var(--primary); }
+    .summary-box .lbl { font-size: 11px; color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; border-radius: 10px; overflow: hidden; }
+    th, td { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: center; }
+    th:first-child, td:first-child { text-align: left; }
+    th { background: #f8fafc; font-weight: 600; color: var(--muted); }
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; height: 58px; background: #fff;
+      border-top: 1px solid var(--border); display: flex; z-index: 20;
+    }
+    .nav-item {
+      flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-size: 12px; color: var(--muted); cursor: pointer;
+    }
+    .nav-item.active { color: var(--primary); font-weight: 700; }
+    .nav-item span { font-size: 18px; margin-bottom: 2px; }
+  </style>
+</head>
+<body>
+  <div id="login-screen">
+    <div class="login-card">
+      <div class="logo">HCMUTE PORTAL</div>
+      <div class="subtitle">Cổng thông tin sinh viên (Đào tạo từ xa)</div>
+      <div class="input-group">
+        <input type="email" id="email" placeholder="Email sinh viên (@student.hcmute.edu.vn)" />
+      </div>
+      <div class="input-group">
+        <input type="password" id="password" placeholder="Mật khẩu" />
+      </div>
+      <button class="btn" onclick="handleLogin()">ĐĂNG NHẬP HỆ THỐNG</button>
+      <button class="btn btn-outline" onclick="openWebLogin()">Đăng nhập qua trang web trường</button>
+    </div>
+  </div>
+
+  <div id="main-app" style="display:none;">
+    <div class="header">
+      <h1 id="page-title">Thời khóa biểu</h1>
+      <div class="header-actions">
+        <button onclick="refreshCurrentTab()">🔄</button>
+        <button onclick="logout()">Thoát</button>
+      </div>
+    </div>
+
+    <div id="tab-tkb" class="tab-content active">
+      <div id="tkb-list"></div>
+      <div style="height: 54px;"></div>
+      <div class="sync-bar">
+        <button class="btn btn-success" onclick="syncAllTKB()">+ Đồng bộ tất cả vào Lịch điện thoại</button>
+      </div>
+    </div>
+
+    <div id="tab-exam" class="tab-content">
+      <div id="exam-list"></div>
+      <div style="height: 54px;"></div>
+      <div class="sync-bar">
+        <button class="btn btn-success" onclick="syncAllExam()">+ Đồng bộ tất cả lịch thi vào điện thoại</button>
+      </div>
+    </div>
+
+    <div id="tab-marks" class="tab-content">
+      <div class="sub-tabs" id="mark-sub-tabs"></div>
+      <div class="summary-grid">
+        <div class="summary-box"><div class="val" id="gpa-val">--</div><div class="lbl">ĐTB Học kỳ</div></div>
+        <div class="summary-box"><div class="val" id="tc-dk">--</div><div class="lbl">Tín chỉ ĐK</div></div>
+        <div class="summary-box"><div class="val" id="tc-dat">--</div><div class="lbl">Tín chỉ Đạt</div></div>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Tên môn học</th><th>TC</th><th>QT</th><th>Thi</th><th>TK</th></tr>
+        </thead>
+        <tbody id="marks-tbody"></tbody>
+      </table>
+    </div>
+
+    <div class="bottom-nav">
+      <div class="nav-item active" onclick="switchTab('tkb', 'Thời khóa biểu', this)"><span>📅</span>TKB</div>
+      <div class="nav-item" onclick="switchTab('exam', 'Lịch thi', this)"><span>📝</span>Lịch thi</div>
+      <div class="nav-item" onclick="switchTab('marks', 'Xem điểm', this)"><span>📊</span>Xem điểm</div>
+    </div>
+  </div>
+
+  <script>
+    const URLS = {
+      tkb: 'https://online.hcmute.edu.vn/student/schedules',
+      exam: 'https://online.hcmute.edu.vn/student/exam',
+      marks: 'https://online.hcmute.edu.vn/student/marks'
+    };
+    const MARK_TABS = [
+      'Chuyển/Miễn/Bảo Lưu',
+      'HK01 2026-2027', 'HK02 2026-2027', 'HK03 2026-2027',
+      'HK01 2027-2028', 'HK02 2027-2028', 'HK03 2027-2028',
+      'HK01 2028-2029', 'HK02 2028-2029', 'HK03 2028-2029'
+    ];
+    let tkbData = [
+      { subject: 'Vật lý đại cương (Điện - Từ)', date: '14/12/2026', start: '18:00', end: '21:30', room: 'A2-301 / Online', lecturer: 'GV. Nguyễn Văn A' },
+      { subject: 'Kinh tế chính trị Mác - Lênin', date: '16/12/2026', start: '18:00', end: '21:30', room: 'Online', lecturer: 'GV. Trần Thị B' }
+    ];
+    let examData = [
+      { subject: 'Vật lý đại cương', date: '05/01/2027', start: '18:00', end: '19:30', room: 'A1-204', sbd: '042', type: 'Tự luận' },
+      { subject: 'Kinh tế chính trị Mác - Lênin', date: '09/01/2027', start: '19:30', end: '20:30', room: 'Online', sbd: '015', type: 'Trắc nghiệm' }
+    ];
+    let marksData = {
+      'HK01 2026-2027': [
+        { name: 'Vật lý đại cương', tc: 3, qt: 8.5, thi: 8.0, tk: 8.2 },
+        { name: 'KTCT Mác - Lênin', tc: 2, qt: 9.0, thi: 8.0, tk: 8.5 }
+      ]
+    };
+    let currentTab = 'tkb';
+
+    function handleLogin() {
+      const email = document.getElementById('email').value.trim();
+      if (!email) { alert('Vui lòng nhập email sinh viên!'); return; }
+      localStorage.setItem('hcmute_email', email);
+      showMainApp();
+    }
+    function openWebLogin() {
+      if (window.AndroidBridge) window.AndroidBridge.openSchoolLogin();
+      else window.open('https://online.hcmute.edu.vn/', '_blank');
+    }
+    function showMainApp() {
+      document.getElementById('login-screen').style.display = 'none';
+      document.getElementById('main-app').style.display = 'block';
+      renderTKB(); renderExam(); renderMarkSubTabs();
+    }
+    function logout() {
+      localStorage.removeItem('hcmute_email');
+      document.getElementById('main-app').style.display = 'none';
+      document.getElementById('login-screen').style.display = 'flex';
+    }
+    function switchTab(tabId, title, el) {
+      currentTab = tabId;
+      document.getElementById('page-title').innerText = title;
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      document.getElementById('tab-' + tabId).classList.add('active');
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      el.classList.add('active');
+    }
+    function refreshCurrentTab() {
+      if (window.AndroidBridge) {
+        window.AndroidBridge.showToast('Đang mở ' + URLS[currentTab] + ' để cập nhật...');
+        window.AndroidBridge.fetchPage(URLS[currentTab]);
+      } else {
+        alert('Đang làm mới dữ liệu từ: ' + URLS[currentTab]);
+      }
+    }
+    function renderTKB() {
+      document.getElementById('tkb-list').innerHTML = tkbData.map(item => `
+        <div class="card">
+          <div class="card-title">${item.subject}</div>
+          <div class="meta">📅 Ngày: ${item.date} | ⏰ ${item.start} - ${item.end}</div>
+          <div class="meta">📍 Phòng: ${item.room} | 👤 ${item.lecturer}</div>
+          <button class="btn btn-outline" style="margin-top:8px;padding:8px;font-size:13px;"
+            onclick="addSingleEvent('${item.subject}', '${item.room}', 'TKB - ${item.lecturer}', '${item.date}', '${item.start}', '${item.end}')">
+            + Thêm vào lịch
+          </button>
+        </div>
+      `).join('');
+    }
+    function renderExam() {
+      document.getElementById('exam-list').innerHTML = examData.map(item => `
+        <div class="card">
+          <div class="card-title">📘 ${item.subject}</div>
+          <div class="meta">📅 Ngày thi: ${item.date} | ⏰ ${item.start} - ${item.end}</div>
+          <div class="meta">📍 Phòng: ${item.room} | SBD: ${item.sbd} | ${item.type}</div>
+          <button class="btn btn-outline" style="margin-top:8px;padding:8px;font-size:13px;"
+            onclick="addSingleEvent('THI: ${item.subject}', '${item.room}', 'SBD: ${item.sbd} - ${item.type}', '${item.date}', '${item.start}', '${item.end}')">
+            + Thêm vào lịch
+          </button>
+        </div>
+      `).join('');
+    }
+    function renderMarkSubTabs() {
+      document.getElementById('mark-sub-tabs').innerHTML = MARK_TABS.map((name, idx) => `
+        <div class="sub-tab ${idx === 1 ? 'active' : ''}" onclick="selectMarkTab('${name}', this)">${name}</div>
+      `).join('');
+      renderMarksTable(MARK_TABS[1]);
+    }
+    function selectMarkTab(tabName, el) {
+      document.querySelectorAll('.sub-tab').forEach(t => t.classList.remove('active'));
+      el.classList.add('active');
+      renderMarksTable(tabName);
+    }
+    function renderMarksTable(tabName) {
+      const rows = marksData[tabName] || [];
+      const tbody = document.getElementById('marks-tbody');
+      if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="padding:20px;color:#64748b;">Chưa có dữ liệu điểm cho kỳ này</td></tr>';
+        document.getElementById('gpa-val').innerText = '--';
+        document.getElementById('tc-dk').innerText = '0';
+        document.getElementById('tc-dat').innerText = '0';
+        return;
+      }
+      let totalTC = 0, totalScore = 0;
+      tbody.innerHTML = rows.map(r => {
+        totalTC += r.tc; totalScore += r.tk * r.tc;
+        return `<tr><td>${r.name}</td><td>${r.tc}</td><td>${r.qt}</td><td>${r.thi}</td><td><strong>${r.tk}</strong></td></tr>`;
+      }).join('');
+      document.getElementById('gpa-val').innerText = (totalScore / totalTC).toFixed(2);
+      document.getElementById('tc-dk').innerText = totalTC;
+      document.getElementById('tc-dat').innerText = totalTC;
+    }
+    function addSingleEvent(title, location, desc, dateStr, start, end) {
+      if (window.AndroidBridge) window.AndroidBridge.addCalendarEvent(title, location, desc, dateStr, start, end);
+      else alert(`Đã thêm sự kiện: ${title} (${dateStr} ${start}-${end})`);
+    }
+    function syncAllTKB() {
+      tkbData.forEach(item => addSingleEvent(item.subject, item.room, item.lecturer, item.date, item.start, item.end));
+    }
+    function syncAllExam() {
+      examData.forEach(item => addSingleEvent('THI: ' + item.subject, item.room, 'SBD: ' + item.sbd, item.date, item.start, item.end));
+    }
+    if (localStorage.getItem('hcmute_email')) showMainApp();
+  </script>
+</body>
+</html>
