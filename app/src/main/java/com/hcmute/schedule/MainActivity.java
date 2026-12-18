@@ -360,17 +360,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public class WebAppInterface {
-        // Mở link LMS trực tiếp trong WebView chính (giữ nguyên cookie đăng nhập)
-        @JavascriptInterface
-        public void openUrl(String url) {
-            runOnUiThread(() -> {
-                if (url != null && !url.isEmpty()) {
-                    webView.loadUrl(url);
-                }
-            });
-        }
-
-        // update OTA
+                // update OTA
         @JavascriptInterface
         public void checkForUpdate(boolean manual) {
             new Thread(() -> {
