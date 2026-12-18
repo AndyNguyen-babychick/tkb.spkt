@@ -22,16 +22,8 @@
       background: rgba(255,255,255,0.2); color: #fff; border: none; padding: 7px 10px;
       border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 12px; white-space: nowrap;
     }
-    .header-actions button.btn-sync-ready {
-      background: #16a34a;
-      color: #ffffff;
-    }
-    .header-actions button:disabled {
-      background: #64748b;
-      color: #cbd5e1;
-      cursor: not-allowed;
-      opacity: 0.75;
-    }
+    .header-actions button.btn-sync-ready { background: #16a34a; color: #ffffff; }
+    .header-actions button:disabled { background: #64748b; color: #cbd5e1; cursor: not-allowed; opacity: 0.75; }
     .btn { width: 100%; padding: 13px; border: none; border-radius: 10px; font-weight: 600; font-size: 15px; cursor: pointer; background: var(--primary); color: #fff; }
     .btn-outline { background: transparent; border: 1px solid var(--primary); color: var(--primary); margin-top: 8px; padding: 8px; font-size: 13px; }
     .btn-success { background: var(--success); }
@@ -54,9 +46,44 @@
     th:first-child, td:first-child { text-align: left; }
     th { background: #f8fafc; font-weight: 600; color: var(--muted); }
     .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; height: 58px; background: #fff; border-top: 1px solid var(--border); display: flex; z-index: 20; }
-    .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12px; color: var(--muted); cursor: pointer; }
+    .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px; color: var(--muted); cursor: pointer; }
     .nav-item.active { color: var(--primary); font-weight: 700; }
     .nav-item span { font-size: 18px; margin-bottom: 2px; }
+
+    /* Style riêng cho tab LMS */
+    .lms-header-card {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: #fff; padding: 14px; border-radius: 12px; margin-bottom: 12px;
+    }
+    .lms-quick-links { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+    .lms-btn {
+      background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.35);
+      color: #fff; padding: 6px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .lms-today-bar {
+      font-size: 12px; color: var(--primary-dark); background: #eef5fc;
+      border: 1px solid #bfdbfe; padding: 9px 12px; border-radius: 10px;
+      margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .lms-toggle-btn {
+      background: none; border: none; color: var(--primary); font-weight: 700;
+      font-size: 12px; cursor: pointer; text-decoration: underline; white-space: nowrap;
+    }
+    .lms-search {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid var(--border); margin-bottom: 10px; font-size: 13px; background: #fff;
+    }
+    .lms-card {
+      background: #fff; border-radius: 12px; padding: 12px; margin-bottom: 10px;
+      border: 1px solid var(--border); border-left: 5px solid var(--primary);
+    }
+    .lms-progress-bg { background: #e2e8f0; height: 6px; border-radius: 4px; overflow: hidden; margin: 8px 0; }
+    .lms-progress-fill { height: 100%; background: var(--primary); }
+    .lms-actions { display: flex; gap: 8px; margin-top: 8px; }
+    .lms-action-btn {
+      flex: 1; padding: 8px; font-size: 12px; border-radius: 8px; border: 1px solid var(--border);
+      background: #f8fafc; color: var(--primary); font-weight: 700; cursor: pointer;
+    }
 
     /* Style riêng cho tab Tôi */
     .profile-wrap { min-height: calc(100vh - 150px); display: flex; flex-direction: column; justify-content: space-between; }
@@ -96,7 +123,30 @@
     </div>
   </div>
 
-  <!-- TAB 3: XEM ĐIỂM -->
+  <!-- TAB 3: LMS -->
+  <div id="tab-lms" class="tab-content">
+    <div class="lms-header-card">
+      <div style="font-size: 15px; font-weight: 700;">HCMUTE Online Learning (LMS)</div>
+      <div style="font-size: 12px; opacity: 0.9; margin-top: 3px;" id="lms-user-subtitle">Học kỳ 1 (2026-2027)</div>
+      <div class="lms-quick-links">
+        <button class="lms-btn" onclick="openLMS('https://lms.hcmute.edu.vn/my/')">Dashboard</button>
+        <button class="lms-btn" onclick="openLMS('https://lms.hcmute.edu.vn/grade/report/overview/index.php')">Bảng điểm</button>
+        <button class="lms-btn" onclick="openLMS('https://lms.hcmute.edu.vn/calendar/view.php?view=month')">Lịch LMS</button>
+        <button class="lms-btn" onclick="openLMS('https://lms.hcmute.edu.vn/message/')">Tin nhắn</button>
+      </div>
+    </div>
+
+    <input type="text" id="lms-search" class="lms-search" placeholder="Tìm nhanh môn học..." oninput="renderLMSCourses(this.value)" />
+
+    <div class="lms-today-bar">
+      <span id="lms-today-text">Đang tải lịch học hôm nay...</span>
+      <button class="lms-toggle-btn" id="lms-toggle-btn" onclick="toggleLmsShowAll()">Xem tất cả</button>
+    </div>
+
+    <div id="lms-course-list"></div>
+  </div>
+
+  <!-- TAB 4: XEM ĐIỂM -->
   <div id="tab-marks" class="tab-content">
     <div class="sub-tabs" id="mark-sub-tabs"></div>
     <div class="summary-grid">
@@ -110,35 +160,37 @@
     </table>
   </div>
 
-  <!-- TAB 4: TÔI -->
+  <!-- TAB 5: TÔI -->
   <div id="tab-me" class="tab-content">
     <div class="profile-wrap">
-      <div class="card">
+      <div>
         <div class="card">
-        <div class="card-title">Cập nhật ứng dụng</div>
-        <div class="meta" id="app-version-text">Phiên bản hiện tại: 1.0</div>
-        <button class="btn btn-outline" onclick="checkAppUpdate(true)">🔄 Kiểm tra cập nhật</button>
-      </div>
-        <div class="card-title">Thông tin sinh viên</div>
-        <div class="info-row">
-          <span class="info-label">Tên</span>
-          <span class="info-value" id="me-name">--</span>
+          <div class="card-title">Cập nhật ứng dụng</div>
+          <div class="meta" id="app-version-text">Phiên bản hiện tại: 1.0</div>
+          <button class="btn btn-outline" onclick="checkAppUpdate(true)">🔄 Kiểm tra cập nhật</button>
         </div>
-        <div class="info-row">
-          <span class="info-label">MSSV</span>
-          <span class="info-value" id="me-mssv">--</span>
-        </div>
-        <div class="info-row">
-          <span class="info-label">Lớp</span>
-          <span class="info-value" id="me-class">--</span>
-        </div>
-        <div class="info-row">
-          <span class="info-label">Niên khóa</span>
-          <span class="info-value" id="me-year">--</span>
+        <div class="card">
+          <div class="card-title">Thông tin sinh viên</div>
+          <div class="info-row">
+            <span class="info-label">Tên</span>
+            <span class="info-value" id="me-name">--</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">MSSV</span>
+            <span class="info-value" id="me-mssv">--</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Lớp</span>
+            <span class="info-value" id="me-class">--</span>
+          </div>
+          <div class="info-row">
+            <span class="info-label">Niên khóa</span>
+            <span class="info-value" id="me-year">--</span>
+          </div>
         </div>
       </div>
 
-            <div class="profile-footer">
+      <div class="profile-footer">
         App dành cho lớp 26TXLC42SP2L<br>
         <span style="font-size: 12px; font-weight: 400; opacity: 0.85;">Made by Andy</span>
       </div>
@@ -148,6 +200,7 @@
   <div class="bottom-nav">
     <div class="nav-item active" onclick="switchTab('tkb', 'Thời khóa biểu', this)"><span>📅</span>TKB</div>
     <div class="nav-item" onclick="switchTab('exam', 'Lịch thi', this)"><span>📝</span>Lịch thi</div>
+    <div class="nav-item" onclick="switchTab('lms', 'LMS HCMUTE', this)"><span>🎓</span>LMS</div>
     <div class="nav-item" onclick="switchTab('marks', 'Xem điểm', this)"><span>📊</span>Xem điểm</div>
     <div class="nav-item" onclick="switchTab('me', 'Tôi', this)"><span>👤</span>Tôi</div>
   </div>
@@ -156,6 +209,20 @@
     const LOGIN_URL = 'https://online.hcmute.edu.vn/';
     const MARK_TABS = ['Chuyển/Miễn/Bảo Lưu', 'HK01 2026-2027', 'HK02 2026-2027', 'HK03 2026-2027'];
 
+    // Danh sách 9 môn LMS HK1 2026-2027
+    const LMS_COURSES = [
+      { id: 88485, code: 'CHES112330_26_1_TX', name: 'Cờ vua', progress: 31, done: '6 / 19', grade: '23.93', color: '#c35b66' },
+      { id: 86345, code: 'GCHE130603_26_1_TX', name: 'Hoá đại cương', progress: 66, done: '2 / 3', grade: null, color: '#6b12ef' },
+      { id: 88530, code: 'LLCT120205_26_1_TX', name: 'Kinh tế chính trị Mác - Lênin', progress: null, done: null, grade: null, color: '#3240c3' },
+      { id: 88500, code: 'LLCT130105_26_1_TX', name: 'Triết học Mác - Lênin', progress: null, done: null, grade: null, color: '#5711bd' },
+      { id: 88240, code: 'MATH132401_26_1_TX', name: 'Toán 1', progress: 16, done: '1 / 6', grade: null, color: '#0097a7' },
+      { id: 88245, code: 'MATH132501_26_1_TX', name: 'Toán 2', progress: null, done: null, grade: null, color: '#8b161c' },
+      { id: 88290, code: 'PHYS111202_26_1_TX', name: 'Thí nghiệm Vật lý 1', progress: 53, done: '7 / 13', grade: null, color: '#9e9d24' },
+      { id: 88300, code: 'PHYS130902_26_1_TX', name: 'Vật lý 1', progress: 18, done: '8 / 44', grade: null, color: '#50594a' },
+      { id: 86150, code: 'PHYS131002_26_1_TX', name: 'Vật lý 2', progress: 10, done: '3 / 29', grade: null, color: '#2251e7' }
+    ];
+
+    let showAllLms = false;
     let isLoggedIn = localStorage.getItem('ute_logged_in') === '1';
     let tkbData = JSON.parse(localStorage.getItem('ute_tkb') || '[]');
     let examData = JSON.parse(localStorage.getItem('ute_exam') || '[]');
@@ -181,6 +248,14 @@
     function openLogin() {
       if (window.AndroidBridge) window.AndroidBridge.openSchoolLogin(LOGIN_URL);
       else window.open(LOGIN_URL, '_blank');
+    }
+
+    function openLMS(url) {
+      if (window.AndroidBridge && window.AndroidBridge.openUrl) {
+        window.AndroidBridge.openUrl(url);
+      } else {
+        window.location.href = url;
+      }
     }
 
     window.onLoginCompleted = function() {
@@ -244,7 +319,10 @@
             const times = parsePeriodsToTime(it.periods);
             return {
               subject: it.subject + (it.code ? ` (${it.code})` : ''),
+              rawName: it.subject || '',
+              code: it.code || '',
               dayLabel: `${days[it.dayIndex] || ''} (${it.weekRange || payload.data.weekRange || ''})`,
+              dayIndex: it.dayIndex,
               date: getNextDateForDayIndex(it.dayIndex),
               start: times.start,
               end: times.end,
@@ -255,6 +333,7 @@
           });
           localStorage.setItem('ute_tkb', JSON.stringify(tkbData));
           renderTKB();
+          renderLMSCourses(document.getElementById('lms-search').value || '');
         }
       }
 
@@ -308,6 +387,90 @@
       document.getElementById('tab-' + tabId).classList.add('active');
       document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
       el.classList.add('active');
+      if (tabId === 'lms') {
+        renderLMSCourses(document.getElementById('lms-search').value || '');
+      }
+    }
+
+    function toggleLmsShowAll() {
+      showAllLms = !showAllLms;
+      document.getElementById('lms-toggle-btn').innerText = showAllLms ? 'Chỉ xem hôm nay' : 'Xem tất cả';
+      renderLMSCourses(document.getElementById('lms-search').value || '');
+    }
+
+    function renderLMSCourses(keyword = '') {
+      const listEl = document.getElementById('lms-course-list');
+      const todayTextEl = document.getElementById('lms-today-text');
+      const now = new Date();
+      const dd = String(now.getDate()).padStart(2, '0');
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const todayStr = `${dd}/${mm}/${now.getFullYear()}`;
+      const todayNames = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+      const todayName = todayNames[now.getDay()];
+
+      // Lọc các buổi học trong TKB hôm nay
+      const todaySlots = tkbData.filter(it => {
+        if (it.date === todayStr) return true;
+        if (it.dayLabel && it.dayLabel.startsWith(todayName)) return true;
+        return false;
+      });
+
+      const matchSlot = (course) => {
+        const cCode = course.code.toLowerCase();
+        const cBase = cCode.split('_')[0];
+        const cName = course.name.toLowerCase();
+        return todaySlots.find(s => {
+          const sSubj = (s.subject || '').toLowerCase();
+          const sCode = (s.code || '').toLowerCase();
+          return (sCode && cCode.includes(sCode)) || sSubj.includes(cBase) || sSubj.includes(cName);
+        });
+      };
+
+      let sourceList = LMS_COURSES;
+      if (!showAllLms) {
+        sourceList = LMS_COURSES.filter(c => Boolean(matchSlot(c)));
+        todayTextEl.innerHTML = `Hôm nay (${todayName}, ${dd}/${mm}): <b>${sourceList.length} môn</b>`;
+      } else {
+        todayTextEl.innerHTML = `Đang hiện tất cả: <b>${LMS_COURSES.length} môn</b>`;
+      }
+
+      const kw = keyword.toLowerCase().trim();
+      const filtered = sourceList.filter(c =>
+        c.name.toLowerCase().includes(kw) || c.code.toLowerCase().includes(kw)
+      );
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="card" style="text-align:center;color:#64748b;">
+            ${showAllLms
+              ? 'Không tìm thấy môn học phù hợp.'
+              : (tkbData.length === 0
+                  ? 'Chưa có dữ liệu TKB. Hãy đăng nhập và nhấn <b>Đồng bộ</b> hoặc bấm <b>Xem tất cả</b>.'
+                  : 'Hôm nay không có môn học nào trong TKB.')}
+          </div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(c => {
+        const slot = matchSlot(c);
+        return `
+          <div class="lms-card" style="border-left-color:${c.color}">
+            <div class="card-title" style="color:var(--text);">[${c.code}] ${c.name}</div>
+            ${slot ? `<div class="meta" style="color:var(--primary);font-weight:600;">⏰ ${slot.start} - ${slot.end} (${slot.periods || ''}) • 📍 ${slot.room}</div>` : ''}
+            <div class="meta">
+              ${c.progress !== null ? `Tiến độ: <b>${c.done} (${c.progress}%)</b>` : 'Chưa có dữ liệu tiến độ'}
+              ${c.grade ? ` • Điểm: <b>${c.grade}</b>` : ''}
+            </div>
+            ${c.progress !== null ? `
+              <div class="lms-progress-bg">
+                <div class="lms-progress-fill" style="width:${c.progress}%; background:${c.color}"></div>
+              </div>` : ''}
+            <div class="lms-actions">
+              <button class="lms-action-btn" onclick="openLMS('https://lms.hcmute.edu.vn/course/view.php?id=${c.id}')">Vào học</button>
+              <button class="lms-action-btn" onclick="openLMS('https://lms.hcmute.edu.vn/grade/report/user/index.php?id=${c.id}')">Xem điểm</button>
+            </div>
+          </div>`;
+      }).join('');
     }
 
     function renderTKB() {
@@ -388,6 +551,9 @@
       document.getElementById('me-mssv').innerText = infoData.mssv || '--';
       document.getElementById('me-class').innerText = infoData.className || '--';
       document.getElementById('me-year').innerText = infoData.academicYear || '--';
+      if (infoData.name) {
+        document.getElementById('lms-user-subtitle').innerText = `${infoData.name} • Học kỳ 1 (2026-2027)`;
+      }
     }
 
     function addSingleEvent(title, location, desc, dateStr, start, end) {
@@ -403,11 +569,6 @@
       examData.forEach(item => addSingleEvent('THI: ' + item.subject, item.room, 'SBD: ' + item.sbd, item.date, item.start, item.end));
     }
 
-    updateAuthUI();
-    renderTKB();
-    renderExam();
-    renderMarkSubTabs();
-    renderInfo();
     function checkAppUpdate(manual) {
       if (window.AndroidBridge && window.AndroidBridge.checkForUpdate) {
         window.AndroidBridge.checkForUpdate(Boolean(manual));
@@ -415,6 +576,13 @@
         alert('Chức năng chỉ hoạt động trên app Android.');
       }
     }
+
+    updateAuthUI();
+    renderTKB();
+    renderExam();
+    renderMarkSubTabs();
+    renderInfo();
+    renderLMSCourses();
   </script>
 </body>
 </html>

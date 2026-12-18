@@ -70,15 +70,13 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        // Dùng FrameLayout để gắn cả webView chính và bgSyncWebView vào màn hình thật
-        // (WebView không gắn vào layout sẽ bị Android đóng băng JS/React)
         FrameLayout rootLayout = new FrameLayout(this);
         rootLayout.setLayoutParams(new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
         bgSyncWebView = new WebView(this);
         configureWebView(bgSyncWebView, false);
-        bgSyncWebView.setAlpha(0f); // Ẩn bằng alpha=0 để WebView vẫn render bình thường
+        bgSyncWebView.setAlpha(0f);
         bgSyncWebView.setLayoutParams(new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
@@ -151,7 +149,6 @@ public class MainActivity extends AppCompatActivity {
             );
         });
 
-        // Timeout 12s mỗi trang để tránh treo nút Đang tải...
         cancelPageTimeout();
         syncTimeoutRunnable = () -> {
             if (isSyncing && !pageHandled) {
@@ -217,7 +214,6 @@ public class MainActivity extends AppCompatActivity {
             String parserJs = sb.toString();
 
             view.evaluateJavascript(parserJs, value -> {
-                // Chờ 3 giây để React SPA vẽ xong bảng dữ liệu
                 view.postDelayed(() -> {
                     view.evaluateJavascript(
                         "JSON.stringify(window.HcmuteParser.parseCurrentPage())",
@@ -364,12 +360,21 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public class WebAppInterface {
-        //update OTA
+        // Mở link LMS trực tiếp trong WebView chính (giữ nguyên cookie đăng nhập)
+        @JavascriptInterface
+        public void openUrl(String url) {
+            runOnUiThread(() -> {
+                if (url != null && !url.isEmpty()) {
+                    webView.loadUrl(url);
+                }
+            });
+        }
+
+        // update OTA
         @JavascriptInterface
         public void checkForUpdate(boolean manual) {
             new Thread(() -> {
                 try {
-                    // Thay TEN_USER_CUA_BAN bằng username GitHub của bạn
                     String jsonUrl = "https://raw.githubusercontent.com/AndyNguyen-babychick/tkb.spkt/main/version.json";
                     HttpURLConnection conn = (HttpURLConnection) new URL(jsonUrl).openConnection();
                     conn.setConnectTimeout(6000);
@@ -412,6 +417,7 @@ public class MainActivity extends AppCompatActivity {
                 }
             }).start();
         }
+
         @JavascriptInterface
         public void openSchoolLogin(String url) {
             runOnUiThread(() -> openLoginPopup(url));
