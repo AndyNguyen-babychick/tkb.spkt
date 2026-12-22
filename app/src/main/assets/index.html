@@ -5,17 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>UTE TKB</title>
   <style>
-    .sync-bar-row {
-      display: flex;
-      gap: 8px;
-    }
-    .btn-danger {
-      background: #dc2626;
-      color: #fff;
-      width: auto;
-      padding: 13px 16px;
-      white-space: nowrap;
-    }
     :root {
       --primary: #0054a6; --primary-dark: #003d7a; --bg: #f4f6f9;
       --card: #ffffff; --text: #1e293b; --muted: #64748b;
@@ -53,14 +42,8 @@
       border-left: 6px solid var(--today-border);
       box-shadow: 0 3px 10px rgba(0, 84, 166, 0.14);
     }
-    .card.today-tkb .card-title {
-      font-weight: 800;
-      color: var(--primary-dark);
-    }
-    .card.today-tkb .meta {
-      color: #0f172a;
-      font-weight: 600;
-    }
+    .card.today-tkb .card-title { font-weight: 800; color: var(--primary-dark); }
+    .card.today-tkb .meta { color: #0f172a; font-weight: 600; }
 
     /* Highlight lịch thi hôm nay */
     .card.today-exam {
@@ -69,31 +52,31 @@
       border-left: 6px solid var(--exam-today-border);
       box-shadow: 0 3px 10px rgba(234, 88, 12, 0.15);
     }
-    .card.today-exam .card-title {
-      font-weight: 800;
-      color: #9a3412;
-    }
-    .card.today-exam .meta {
-      color: #431407;
-      font-weight: 600;
-    }
+    .card.today-exam .card-title { font-weight: 800; color: #9a3412; }
+    .card.today-exam .meta { color: #431407; font-weight: 600; }
 
     .badge-today {
-      display: inline-block;
-      background: var(--primary);
-      color: #fff;
-      font-size: 10px;
-      font-weight: 800;
-      padding: 3px 7px;
-      border-radius: 999px;
-      white-space: nowrap;
-      flex-shrink: 0;
+      display: inline-block; background: var(--primary); color: #fff;
+      font-size: 10px; font-weight: 800; padding: 3px 7px; border-radius: 999px;
+      white-space: nowrap; flex-shrink: 0;
     }
-    .badge-exam-today {
-      background: var(--exam-today-border);
-    }
+    .badge-exam-today { background: var(--exam-today-border); }
 
     .sync-bar { position: fixed; bottom: 64px; left: 12px; right: 12px; z-index: 9; }
+    .sync-bar-row { display: flex; gap: 8px; width: 100%; }
+    .sync-bar-row .btn {
+      flex: 1;
+      width: 0;
+      padding: 12px 8px;
+      font-size: 13px;
+      white-space: nowrap;
+      border-radius: 10px;
+    }
+    .sync-bar-row .btn-danger {
+      background: #dc2626 !important;
+      color: #ffffff !important;
+    }
+
     .status-banner { background: #eef5fc; border: 1px solid #bfdbfe; color: var(--primary-dark); padding: 10px 12px; border-radius: 10px; font-size: 13px; margin-bottom: 12px; }
     .sub-tabs { display: flex; overflow-x: auto; gap: 8px; padding: 6px 0 12px; white-space: nowrap; }
     .sub-tab { padding: 8px 14px; border-radius: 20px; border: 1px solid var(--border); background: #fff; font-size: 13px; cursor: pointer; color: var(--muted); }
@@ -136,12 +119,11 @@
     <div id="tkb-list"></div>
     <div style="height: 54px;"></div>
     <div class="sync-bar">
-<div class="sync-bar">
       <div class="sync-bar-row">
-        <button class="btn btn-success" style="flex: 1;" onclick="syncAllTKB()">+ Đồng bộ tất cả vào Lịch</button>
+        <button class="btn btn-success" onclick="syncAllTKB()">+ Đồng bộ tất cả</button>
         <button class="btn btn-danger" onclick="deleteAllSyncedTKB()">🗑 Xóa đã đồng bộ</button>
       </div>
-    </div>    </div>
+    </div>
   </div>
 
   <!-- TAB 2: LỊCH THI -->
@@ -171,11 +153,6 @@
   <div id="tab-me" class="tab-content">
     <div class="profile-wrap">
       <div>
-        <div class="card">
-          <div class="card-title">Cập nhật ứng dụng</div>
-          <div class="meta" id="app-version-text">Phiên bản hiện tại: 1.0</div>
-          <button class="btn btn-outline" onclick="checkAppUpdate(true)">🔄 Kiểm tra cập nhật</button>
-        </div>
         <div class="card">
           <div class="card-title">Thông tin sinh viên</div>
           <div class="info-row">
@@ -212,6 +189,15 @@
   </div>
 
   <script>
+    const LOGIN_URL = 'https://online.hcmute.edu.vn/';
+    const MARK_TABS = ['Chuyển/Miễn/Bảo Lưu', 'HK01 2026-2027', 'HK02 2026-2027', 'HK03 2026-2027'];
+
+    let isLoggedIn = localStorage.getItem('ute_logged_in') === '1';
+    let tkbData = JSON.parse(localStorage.getItem('ute_tkb') || '[]');
+    let examData = JSON.parse(localStorage.getItem('ute_exam') || '[]');
+    let marksData = JSON.parse(localStorage.getItem('ute_marks') || '{}');
+    let infoData = JSON.parse(localStorage.getItem('ute_info') || '{}');
+
     function getCurrentWeekKey() {
       const now = new Date();
       const day = (now.getDay() + 6) % 7; // Thứ 2 = 0
@@ -223,53 +209,12 @@
     }
 
     function formatTkbCalendarTitle(item) {
-      // Bỏ mã môn trong ngoặc nếu có để tiêu đề gọn: "Hóa đại cương"
       const cleanName = (item.subject || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
-      // Lấy phần thứ từ dayLabel, ví dụ "Thứ 3 (...)" -> "thứ 3"
       const dayMatch = (item.dayLabel || '').match(/^(Thứ\s*\d|CN)/i);
       const dayText = dayMatch ? dayMatch[1].toLowerCase() : '';
-      // Năm học mặc định theo hiện tại
       const yearText = (item.dayLabel || '').match(/(\d{4}-\d{4})/)?.[1] || '2026-2027';
       return `${cleanName}${dayText ? ' ' + dayText : ''} (${yearText}) (${item.date})`;
     }
-
-    function syncAllTKB() {
-      if (!tkbData || tkbData.length === 0) {
-        alert('Chưa có dữ liệu TKB để đồng bộ.');
-        return;
-      }
-      const payload = tkbData.map(item => ({
-        title: formatTkbCalendarTitle(item),
-        location: item.room || '',
-        description: `TKB - ${item.lecturer || ''} | ${item.periods || ''}`,
-        date: item.date,
-        start: item.start,
-        end: item.end
-      }));
-
-      if (window.AndroidBridge && window.AndroidBridge.syncTKBWeekBatch) {
-        window.AndroidBridge.syncTKBWeekBatch(JSON.stringify(payload), getCurrentWeekKey());
-      } else {
-        alert('Sẽ đồng bộ ' + payload.length + ' sự kiện.\nVí dụ tiêu đề: ' + payload[0].title);
-      }
-    }
-
-    function deleteAllSyncedTKB() {
-      if (!confirm('Xóa toàn bộ lịch học đã đồng bộ bằng app? (Lịch bạn tự thêm sẽ KHÔNG bị xóa)')) return;
-      if (window.AndroidBridge && window.AndroidBridge.deleteAllSyncedTKB) {
-        window.AndroidBridge.deleteAllSyncedTKB();
-      } else {
-        alert('Chức năng chỉ hoạt động trên app Android.');
-      }
-    }
-    const LOGIN_URL = 'https://online.hcmute.edu.vn/';
-    const MARK_TABS = ['Chuyển/Miễn/Bảo Lưu', 'HK01 2026-2027', 'HK02 2026-2027', 'HK03 2026-2027'];
-
-    let isLoggedIn = localStorage.getItem('ute_logged_in') === '1';
-    let tkbData = JSON.parse(localStorage.getItem('ute_tkb') || '[]');
-    let examData = JSON.parse(localStorage.getItem('ute_exam') || '[]');
-    let marksData = JSON.parse(localStorage.getItem('ute_marks') || '{}');
-    let infoData = JSON.parse(localStorage.getItem('ute_info') || '{}');
 
     function getTodayInfo() {
       const now = new Date();
@@ -277,10 +222,7 @@
       const mm = String(now.getMonth() + 1).padStart(2, '0');
       const yyyy = now.getFullYear();
       const dayNames = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
-      return {
-        dateStr: `${dd}/${mm}/${yyyy}`,
-        dayName: dayNames[now.getDay()]
-      };
+      return { dateStr: `${dd}/${mm}/${yyyy}`, dayName: dayNames[now.getDay()] };
     }
 
     function updateAuthUI() {
@@ -442,7 +384,6 @@
       const isTodayTKB = (item) =>
         item.date === dateStr || (item.dayLabel && item.dayLabel.startsWith(dayName));
 
-      // Đưa các môn học hôm nay lên trên đầu
       const sorted = [...tkbData].sort((a, b) => Number(isTodayTKB(b)) - Number(isTodayTKB(a)));
 
       el.innerHTML = sorted.map(item => {
@@ -473,7 +414,6 @@
       const { dateStr } = getTodayInfo();
       const isTodayExam = (item) => (item.date || '').trim() === dateStr;
 
-      // Đưa các môn thi hôm nay lên trên đầu
       const sorted = [...examData].sort((a, b) => Number(isTodayExam(b)) - Number(isTodayExam(a)));
 
       el.innerHTML = sorted.map(item => {
@@ -542,19 +482,37 @@
     }
 
     function syncAllTKB() {
-      tkbData.forEach(item => addSingleEvent(item.subject, item.room, item.lecturer, item.date, item.start, item.end));
+      if (!tkbData || tkbData.length === 0) {
+        alert('Chưa có dữ liệu TKB để đồng bộ.');
+        return;
+      }
+      const payload = tkbData.map(item => ({
+        title: formatTkbCalendarTitle(item),
+        location: item.room || '',
+        description: `TKB - ${item.lecturer || ''} | ${item.periods || ''}`,
+        date: item.date,
+        start: item.start,
+        end: item.end
+      }));
+
+      if (window.AndroidBridge && window.AndroidBridge.syncTKBWeekBatch) {
+        window.AndroidBridge.syncTKBWeekBatch(JSON.stringify(payload), getCurrentWeekKey());
+      } else {
+        alert('Sẽ đồng bộ ' + payload.length + ' sự kiện.\nVí dụ tiêu đề: ' + payload[0].title);
+      }
+    }
+
+    function deleteAllSyncedTKB() {
+      if (!confirm('Xóa toàn bộ lịch học đã đồng bộ bằng app? (Lịch bạn tự thêm sẽ KHÔNG bị xóa)')) return;
+      if (window.AndroidBridge && window.AndroidBridge.deleteAllSyncedTKB) {
+        window.AndroidBridge.deleteAllSyncedTKB();
+      } else {
+        alert('Chức năng chỉ hoạt động trên app Android.');
+      }
     }
 
     function syncAllExam() {
       examData.forEach(item => addSingleEvent('THI: ' + item.subject, item.room, 'SBD: ' + item.sbd, item.date, item.start, item.end));
-    }
-
-    function checkAppUpdate(manual) {
-      if (window.AndroidBridge && window.AndroidBridge.checkForUpdate) {
-        window.AndroidBridge.checkForUpdate(Boolean(manual));
-      } else if (manual) {
-        alert('Chức năng chỉ hoạt động trên app Android.');
-      }
     }
 
     updateAuthUI();
