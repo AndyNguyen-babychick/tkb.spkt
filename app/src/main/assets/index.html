@@ -394,12 +394,8 @@
             <span>${item.subject}</span>
             ${isToday ? '<span class="badge-today">HÔM NAY</span>' : ''}
           </div>
-          <div class="meta">📅 ${item.dayLabel || item.date} | ⏰ ${item.periods} (${item.start} - ${item.end})</div>
+          <div class="meta">📅 ${item.dayLabel || ''} - <b>${item.date || ''}</b> | ⏰ ${item.periods} (${item.start} - ${item.end})</div>
           <div class="meta">📍 Phòng: ${item.room} | 👤 ${item.lecturer}</div>
-          <button class="btn btn-outline"
-            onclick="addSingleEvent('${item.subject}', '${item.room}', 'TKB - ${item.lecturer}', '${item.date}', '${item.start}', '${item.end}')">
-            + Thêm vào lịch
-          </button>
         </div>`;
       }).join('');
     }
@@ -424,12 +420,8 @@
             <span>📘 ${item.subject}</span>
             ${isToday ? '<span class="badge-today badge-exam-today">THI HÔM NAY</span>' : ''}
           </div>
-          <div class="meta">📅 Ngày thi: ${item.date} | ⏰ ${item.start} - ${item.end}</div>
+          <div class="meta">📅 Ngày thi: <b>${item.date}</b> | ⏰ ${item.start} - ${item.end}</div>
           <div class="meta">📍 Phòng: ${item.room} | SBD: ${item.sbd} | ${item.type}</div>
-          <button class="btn btn-outline"
-            onclick="addSingleEvent('THI: ${item.subject}', '${item.room}', 'SBD: ${item.sbd} - ${item.type}', '${item.date}', '${item.start}', '${item.end}')">
-            + Thêm vào lịch
-          </button>
         </div>`;
       }).join('');
     }
