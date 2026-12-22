@@ -1,5 +1,11 @@
 package com.hcmute.schedule;
 
+// Thêm vào đầu file MainActivity.java cùng các import khác:
+import android.content.ContentResolver;
+import android.content.ContentValues;
+import android.content.SharedPreferences;
+import android.database.Cursor;
+import android.net.Uri;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Dialog;
@@ -360,6 +366,115 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public class WebAppInterface {
+             private static final String APP_EVENT_TAG = "[UTE_TKB_APP]";
+        private static final String PREF_NAME = "ute_calendar_sync";
+        private static final String KEY_LAST_WEEK = "last_synced_week";
+
+        private long getDefaultCalendarId() {
+            Cursor cursor = null;
+            try {
+                String[] projection = new String[] { CalendarContract.Calendars._ID };
+                String selection = CalendarContract.Calendars.VISIBLE + " = 1";
+                cursor = getContentResolver().query(
+                    CalendarContract.Calendars.CONTENT_URI, projection, selection, null, null
+                );
+                if (cursor != null && cursor.moveToFirst()) {
+                    return cursor.getLong(0);
+                }
+            } catch (Exception e) {
+                e.printStackTrace();
+            } finally {
+                if (cursor != null) cursor.close();
+            }
+            return 1L;
+        }
+
+        private int deleteAllAppSyncedEventsInternal() {
+            int deletedCount = 0;
+            try {
+                ContentResolver cr = getContentResolver();
+                String selection = CalendarContract.Events.DESCRIPTION + " LIKE ?";
+                String[] selectionArgs = new String[] { "%" + APP_EVENT_TAG + "%" };
+                deletedCount = cr.delete(CalendarContract.Events.CONTENT_URI, selection, selectionArgs);
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            return deletedCount;
+        }
+
+        @JavascriptInterface
+        public void deleteAllSyncedTKB() {
+            runOnUiThread(() -> {
+                if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.WRITE_CALENDAR)
+                        != PackageManager.PERMISSION_GRANTED) {
+                    showToast("Chưa cấp quyền Lịch! Vui lòng cấp quyền trong Cài đặt.");
+                    return;
+                }
+                int count = deleteAllAppSyncedEventsInternal();
+                getSharedPreferences(PREF_NAME, MODE_PRIVATE).edit().remove(KEY_LAST_WEEK).apply();
+                showToast(count > 0 ? "Đã xóa " + count + " lịch học do app đồng bộ." : "Không có lịch app nào để xóa.");
+            });
+        }
+
+        @JavascriptInterface
+        public void syncTKBWeekBatch(String eventsJson, String currentWeekKey) {
+            runOnUiThread(() -> {
+                if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.WRITE_CALENDAR)
+                        != PackageManager.PERMISSION_GRANTED) {
+                    showToast("Chưa cấp quyền Lịch! Vui lòng cấp quyền trong Cài đặt.");
+                    return;
+                }
+                try {
+                    SharedPreferences prefs = getSharedPreferences(PREF_NAME, MODE_PRIVATE);
+                    String lastWeek = prefs.getString(KEY_LAST_WEEK, "");
+
+                    // Nếu sang tuần mới thì xóa sạch các sự kiện của tuần cũ do app tạo
+                    if (!lastWeek.isEmpty() && !lastWeek.equals(currentWeekKey)) {
+                        deleteAllAppSyncedEventsInternal();
+                    }
+
+                    // Xóa các sự kiện cũ trùng của app trong đợt sync lại để tránh bị nhân đôi
+                    deleteAllAppSyncedEventsInternal();
+
+                    org.json.JSONArray arr = new org.json.JSONArray(eventsJson);
+                    SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault());
+                    long calId = getDefaultCalendarId();
+                    ContentResolver cr = getContentResolver();
+                    int inserted = 0;
+
+                    for (int i = 0; i < arr.length(); i++) {
+                        org.json.JSONObject obj = arr.getJSONObject(i);
+                        String title = obj.getString("title");
+                        String location = obj.optString("location", "");
+                        String desc = obj.optString("description", "") + "\n" + APP_EVENT_TAG;
+                        String dateStr = obj.getString("date").trim();
+                        String startTime = obj.getString("start").trim();
+                        String endTime = obj.getString("end").trim();
+
+                        Date startDate = sdf.parse(dateStr + " " + startTime);
+                        Date endDate = sdf.parse(dateStr + " " + endTime);
+                        if (startDate == null || endDate == null) continue;
+
+                        ContentValues values = new ContentValues();
+                        values.put(CalendarContract.Events.CALENDAR_ID, calId);
+                        values.put(CalendarContract.Events.TITLE, title);
+                        values.put(CalendarContract.Events.EVENT_LOCATION, location);
+                        values.put(CalendarContract.Events.DESCRIPTION, desc);
+                        values.put(CalendarContract.Events.DTSTART, startDate.getTime());
+                        values.put(CalendarContract.Events.DTEND, endDate.getTime());
+                        values.put(CalendarContract.Events.EVENT_TIMEZONE, java.util.TimeZone.getDefault().getID());
+
+                        Uri uri = cr.insert(CalendarContract.Events.CONTENT_URI, values);
+                        if (uri != null) inserted++;
+                    }
+
+                    prefs.edit().putString(KEY_LAST_WEEK, currentWeekKey).apply();
+                    showToast("Đã đồng bộ " + inserted + " buổi học vào Lịch máy!");
+                } catch (Exception e) {
+                    showToast("Lỗi đồng bộ lịch: " + e.getMessage());
+                }
+            });
+        }  
                 // update OTA
         @JavascriptInterface
         public void checkForUpdate(boolean manual) {
