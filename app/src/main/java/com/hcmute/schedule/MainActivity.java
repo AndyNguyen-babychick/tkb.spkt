@@ -7,10 +7,12 @@ import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -31,9 +33,14 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.json.JSONTokener;
 
 import java.io.BufferedReader;
 import java.io.InputStream;
@@ -43,6 +50,7 @@ import java.net.URL;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.Locale;
+import java.util.TimeZone;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -50,6 +58,9 @@ public class MainActivity extends AppCompatActivity {
     private WebView bgSyncWebView;
     private Dialog loginDialog;
     private static final int CALENDAR_PERMISSION_CODE = 100;
+
+    static final String PREF_WIDGET = "ute_widget_prefs";
+    static final String KEY_WIDGET_TKB = "tkb_json";
 
     private final String[] SYNC_URLS = new String[] {
         "https://online.hcmute.edu.vn/student/schedules",
@@ -101,21 +112,59 @@ public class MainActivity extends AppCompatActivity {
         }
 
         webView.addJavascriptInterface(new WebAppInterface(), "AndroidBridge");
-        webView.setWebViewClient(new WebViewClient());
-        webView.setWebChromeClient(new WebChromeClient());
-
-        bgSyncWebView.setWebViewClient(new WebViewClient() {
+        webView.setWebViewClient(new WebViewClient() {
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                if (!isSyncing || pageHandled) return;
-                if (url == null || !url.contains("online.hcmute.edu.vn/student")) return;
+                if (url != null && url.startsWith("file:///android_asset/index.html")) {
+                    // Check cookie state right after UI loads
+                    String cookies = CookieManager.getInstance().getCookie("https://online.hcmute.edu.vn");
+                    if (cookies != null && !cookies.isEmpty()) {
+                        view.evaluateJavascript("if(window.onLoginCompleted) window.onLoginCompleted();", null);
+                    }
+                    // Silent update check (only shows dialog if a newer version exists)
+                    new WebAppInterface().checkForUpdate(false);
+                }
+            }
+        });
+        webView.setWebChromeClient(new WebChromeClient());
+
+        bgSyncWebView.setWebViewClient(new WebViewClient() {
+            private boolean isLoginRedirect(String url) {
+                if (url == null) return false;
+                String lower = url.toLowerCase(Locale.ROOT);
+                return lower.contains("/login")
+                        || lower.contains("accounts.google.com")
+                        || lower.contains("signin")
+                        || (lower.startsWith("https://online.hcmute.edu.vn")
+                            && !lower.contains("/student"));
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                if (!isSyncing || pageHandled || url == null || url.equals("about:blank")) return;
+
+                if (isLoginRedirect(url)) {
+                    abortSyncForExpiredSession();
+                    return;
+                }
+                if (!url.contains("online.hcmute.edu.vn/student")) return;
 
                 pageHandled = true;
                 cancelPageTimeout();
 
                 injectParserAndExtract(view, json -> {
+                    if (!isSyncing) return;
                     if (json != null && !json.equals("null")) {
+                        try {
+                            JSONObject obj = new JSONObject(json);
+                            if ("login_required".equals(obj.optString("type"))) {
+                                abortSyncForExpiredSession();
+                                return;
+                            }
+                        } catch (Exception ignored) {
+                        }
                         handleParsedData(json);
                     }
                     nextSyncStep();
@@ -124,13 +173,16 @@ public class MainActivity extends AppCompatActivity {
         });
 
         webView.loadUrl("file:///android_asset/index.html");
+    }
 
-        webView.postDelayed(() -> {
-            String cookies = CookieManager.getInstance().getCookie("https://online.hcmute.edu.vn");
-            if (cookies != null && !cookies.isEmpty()) {
-                webView.evaluateJavascript("if(window.onLoginCompleted) window.onLoginCompleted();", null);
-            }
-        }, 800);
+    private void abortSyncForExpiredSession() {
+        isSyncing = false;
+        pageHandled = true;
+        cancelPageTimeout();
+        runOnUiThread(() -> {
+            webView.evaluateJavascript("if(window.onSessionExpired) window.onSessionExpired();", null);
+            Toast.makeText(MainActivity.this, "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại!", Toast.LENGTH_LONG).show();
+        });
     }
 
     private void loadCurrentSyncPage() {
@@ -146,12 +198,10 @@ public class MainActivity extends AppCompatActivity {
 
         pageHandled = false;
         String label = SYNC_LABELS[syncIndex];
-        runOnUiThread(() -> {
-            webView.evaluateJavascript(
-                "var s=document.getElementById('sync-status-text'); if(s) s.innerHTML='⏳ Đang tải " + label + "...';",
-                null
-            );
-        });
+        runOnUiThread(() -> webView.evaluateJavascript(
+            "var s=document.getElementById('sync-status-text'); if(s) s.textContent='⏳ Đang tải " + label + "...';",
+            null
+        ));
 
         cancelPageTimeout();
         syncTimeoutRunnable = () -> {
@@ -205,6 +255,31 @@ public class MainActivity extends AppCompatActivity {
         void onResult(String cleanJson);
     }
 
+    /**
+     * Safely decodes the JSON string literal returned by WebView.evaluateJavascript.
+     */
+    private String decodeEvaluateJavascriptResult(String result) {
+        if (result == null || result.equals("null") || result.equals("undefined")) {
+            return null;
+        }
+        try {
+            Object parsed = new JSONTokener(result).nextValue();
+            if (parsed == null || parsed == JSONObject.NULL) {
+                return null;
+            }
+            if (parsed instanceof String) {
+                String inner = ((String) parsed).trim();
+                if (inner.isEmpty() || inner.equals("null") || inner.equals("undefined")) {
+                    return null;
+                }
+                return inner;
+            }
+            return parsed.toString();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     private void injectParserAndExtract(WebView view, ExtractCallback callback) {
         try {
             InputStream is = getAssets().open("hcmute_parser.js");
@@ -217,26 +292,13 @@ public class MainActivity extends AppCompatActivity {
             reader.close();
             String parserJs = sb.toString();
 
-            view.evaluateJavascript(parserJs, value -> {
-                view.postDelayed(() -> {
+            view.evaluateJavascript(parserJs, value ->
+                view.postDelayed(() ->
                     view.evaluateJavascript(
-                        "JSON.stringify(window.HcmuteParser.parseCurrentPage())",
-                        result -> {
-                            if (result == null || result.equals("null")) {
-                                callback.onResult(null);
-                                return;
-                            }
-                            String cleanJson = result;
-                            if (cleanJson.startsWith("\"") && cleanJson.endsWith("\"")) {
-                                cleanJson = cleanJson.substring(1, cleanJson.length() - 1)
-                                    .replace("\\\"", "\"")
-                                    .replace("\\\\", "\\");
-                            }
-                            callback.onResult(cleanJson);
-                        }
-                    );
-                }, 3000);
-            });
+                        "JSON.stringify(window.HcmuteParser ? window.HcmuteParser.parseCurrentPage() : null)",
+                        result -> callback.onResult(decodeEvaluateJavascriptResult(result))
+                    ), 3000)
+            );
         } catch (Exception e) {
             e.printStackTrace();
             callback.onResult(null);
@@ -245,9 +307,24 @@ public class MainActivity extends AppCompatActivity {
 
     private void handleParsedData(String cleanJson) {
         runOnUiThread(() -> {
-            String jsCall = "if (window.onHcmuteData) { window.onHcmuteData(" + cleanJson + "); }";
+            String quoted = JSONObject.quote(cleanJson);
+            String jsCall = "if (window.onHcmuteData) { try { window.onHcmuteData(JSON.parse(" + quoted + ")); } catch(e) {} }";
             webView.evaluateJavascript(jsCall, null);
         });
+    }
+
+    private long getCurrentVersionCode() {
+        try {
+            PackageInfo pInfo = getPackageManager().getPackageInfo(getPackageName(), 0);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                return pInfo.getLongVersionCode();
+            } else {
+                //noinspection deprecation
+                return pInfo.versionCode;
+            }
+        } catch (Exception e) {
+            return 0;
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -401,15 +478,29 @@ public class MainActivity extends AppCompatActivity {
             return deletedCount;
         }
 
-        private int insertEventsBatchInternal(String eventsJson, String tag) throws Exception {
-            org.json.JSONArray arr = new org.json.JSONArray(eventsJson);
+        private void insertReminders(ContentResolver cr, long eventId, int[] reminderMinutes) {
+            if (reminderMinutes == null || eventId <= 0) return;
+            for (int minutes : reminderMinutes) {
+                try {
+                    ContentValues rv = new ContentValues();
+                    rv.put(CalendarContract.Reminders.EVENT_ID, eventId);
+                    rv.put(CalendarContract.Reminders.MINUTES, minutes);
+                    rv.put(CalendarContract.Reminders.METHOD, CalendarContract.Reminders.METHOD_ALERT);
+                    cr.insert(CalendarContract.Reminders.CONTENT_URI, rv);
+                } catch (Exception ignored) {
+                }
+            }
+        }
+
+        private int insertEventsBatchInternal(String eventsJson, String tag, int[] reminderMinutes) throws Exception {
+            JSONArray arr = new JSONArray(eventsJson);
             SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault());
             long calId = getDefaultCalendarId();
             ContentResolver cr = getContentResolver();
             int inserted = 0;
 
             for (int i = 0; i < arr.length(); i++) {
-                org.json.JSONObject obj = arr.getJSONObject(i);
+                JSONObject obj = arr.getJSONObject(i);
                 String title = obj.getString("title");
                 String location = obj.optString("location", "");
                 String desc = obj.optString("description", "") + "\n" + tag;
@@ -428,10 +519,20 @@ public class MainActivity extends AppCompatActivity {
                 values.put(CalendarContract.Events.DESCRIPTION, desc);
                 values.put(CalendarContract.Events.DTSTART, startDate.getTime());
                 values.put(CalendarContract.Events.DTEND, endDate.getTime());
-                values.put(CalendarContract.Events.EVENT_TIMEZONE, java.util.TimeZone.getDefault().getID());
+                values.put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getDefault().getID());
+                values.put(CalendarContract.Events.HAS_ALARM, (reminderMinutes != null && reminderMinutes.length > 0) ? 1 : 0);
 
                 Uri uri = cr.insert(CalendarContract.Events.CONTENT_URI, values);
-                if (uri != null) inserted++;
+                if (uri != null) {
+                    inserted++;
+                    try {
+                        String idSegment = uri.getLastPathSegment();
+                        if (idSegment != null) {
+                            insertReminders(cr, Long.parseLong(idSegment), reminderMinutes);
+                        }
+                    } catch (Exception ignored) {
+                    }
+                }
             }
             return inserted;
         }
@@ -461,9 +562,10 @@ public class MainActivity extends AppCompatActivity {
                 try {
                     SharedPreferences prefs = getSharedPreferences(PREF_NAME, MODE_PRIVATE);
                     deleteEventsByTagInternal(APP_TKB_TAG);
-                    int inserted = insertEventsBatchInternal(eventsJson, APP_TKB_TAG);
+                    // Remind 15 minutes before class
+                    int inserted = insertEventsBatchInternal(eventsJson, APP_TKB_TAG, new int[]{15});
                     prefs.edit().putString(KEY_LAST_WEEK, currentWeekKey).apply();
-                    showToast("Đã đồng bộ " + inserted + " buổi học vào Lịch máy!");
+                    showToast("Đã đồng bộ " + inserted + " buổi học (nhắc trước 15 phút)!");
                 } catch (Exception e) {
                     showToast("Lỗi đồng bộ lịch học: " + e.getMessage());
                 }
@@ -493,12 +595,73 @@ public class MainActivity extends AppCompatActivity {
                 }
                 try {
                     deleteEventsByTagInternal(APP_EXAM_TAG);
-                    int inserted = insertEventsBatchInternal(eventsJson, APP_EXAM_TAG);
-                    showToast("Đã đồng bộ " + inserted + " buổi thi vào Lịch máy!");
+                    // Remind 1 day (1440 min) and 1 hour (60 min) before exam
+                    int inserted = insertEventsBatchInternal(eventsJson, APP_EXAM_TAG, new int[]{1440, 60});
+                    showToast("Đã đồng bộ " + inserted + " buổi thi (nhắc trước 1 ngày & 1 giờ)!");
                 } catch (Exception e) {
                     showToast("Lỗi đồng bộ lịch thi: " + e.getMessage());
                 }
             });
+        }
+
+        @JavascriptInterface
+        public void updateWidgetData(String tkbJson) {
+            try {
+                getSharedPreferences(PREF_WIDGET, MODE_PRIVATE)
+                        .edit()
+                        .putString(KEY_WIDGET_TKB, tkbJson == null ? "[]" : tkbJson)
+                        .apply();
+                ScheduleWidgetProvider.updateAllWidgets(MainActivity.this);
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+        }
+
+        @JavascriptInterface
+        public void logoutAndClearData() {
+            runOnUiThread(() -> {
+                isSyncing = false;
+                cancelPageTimeout();
+                try {
+                    CookieManager.getInstance().removeAllCookies(null);
+                    CookieManager.getInstance().flush();
+                } catch (Exception ignored) {
+                }
+                try {
+                    bgSyncWebView.clearCache(true);
+                    bgSyncWebView.clearHistory();
+                    bgSyncWebView.loadUrl("about:blank");
+                } catch (Exception ignored) {
+                }
+                getSharedPreferences(PREF_WIDGET, MODE_PRIVATE).edit().clear().apply();
+                ScheduleWidgetProvider.updateAllWidgets(MainActivity.this);
+                showToast("Đã đăng xuất và xóa dữ liệu đã lưu.");
+            });
+        }
+
+        @JavascriptInterface
+        public void openExternalUrl(String url) {
+            if (url == null || url.trim().isEmpty()) return;
+            String trimmed = url.trim();
+            if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
+                trimmed = "https://" + trimmed;
+            }
+            try {
+                Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(trimmed));
+                startActivity(i);
+            } catch (Exception e) {
+                showToast("Không mở được liên kết: " + e.getMessage());
+            }
+        }
+
+        @JavascriptInterface
+        public String getAppVersion() {
+            try {
+                PackageInfo pInfo = getPackageManager().getPackageInfo(getPackageName(), 0);
+                return "v" + pInfo.versionName + " (" + getCurrentVersionCode() + ")";
+            } catch (Exception e) {
+                return "v1.3";
+            }
         }
 
         @JavascriptInterface
@@ -531,18 +694,18 @@ public class MainActivity extends AppCompatActivity {
                     while ((line = br.readLine()) != null) sb.append(line);
                     br.close();
 
-                    org.json.JSONObject obj = new org.json.JSONObject(sb.toString());
+                    JSONObject obj = new JSONObject(sb.toString());
                     int latestCode = obj.getInt("versionCode");
                     String latestName = obj.optString("versionName", String.valueOf(latestCode));
                     String apkUrl = obj.getString("apkUrl");
                     String changelog = obj.optString("changelog", "Có bản cập nhật mới.");
 
-                    android.content.pm.PackageInfo pInfo = getPackageManager().getPackageInfo(getPackageName(), 0);
-                    int currentCode = pInfo.versionCode;
+                    long currentCode = getCurrentVersionCode();
 
                     runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) return;
                         if (latestCode > currentCode) {
-                            new androidx.appcompat.app.AlertDialog.Builder(MainActivity.this)
+                            new AlertDialog.Builder(MainActivity.this)
                                 .setTitle("Có bản cập nhật mới (" + latestName + ")")
                                 .setMessage(changelog + "\n\nNhấn Cập nhật để tải APK về cài đè.")
                                 .setPositiveButton("Cập nhật", (d, w) -> {
@@ -552,7 +715,7 @@ public class MainActivity extends AppCompatActivity {
                                 .setNegativeButton("Để sau", null)
                                 .show();
                         } else if (manual) {
-                            Toast.makeText(MainActivity.this, "Bạn đang dùng bản mới nhất!", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(MainActivity.this, "Bạn đang dùng bản mới nhất (" + getAppVersion() + ")!", Toast.LENGTH_SHORT).show();
                         }
                     });
                 } catch (Exception e) {
@@ -593,6 +756,15 @@ public class MainActivity extends AppCompatActivity {
         public void showToast(String message) {
             runOnUiThread(() -> Toast.makeText(MainActivity.this, message, Toast.LENGTH_SHORT).show());
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        cancelPageTimeout();
+        if (loginDialog != null && loginDialog.isShowing()) {
+            loginDialog.dismiss();
+        }
+        super.onDestroy();
     }
 
     @Override

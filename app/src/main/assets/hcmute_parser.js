@@ -168,13 +168,13 @@ const HcmuteParser = {
    * 4. Tự động nhận diện trang hiện tại và trả JSON cho Android WebView bridge
    */
   parseCurrentPage() {
-    const path = window.location.pathname;
-  if (path.includes('/info')) {
-    return { type: 'info', data: this.parseInfo() };
-  }
-  if (path.includes('/schedules')) {
-    return { type: 'schedules', data: this.parseSchedules() };
-  }
+    const path = window.location.pathname || '';
+    if (path.includes('/login')) {
+      return { type: 'login_required', data: null };
+    }
+    if (path.includes('/info')) {
+      return { type: 'info', data: this.parseInfo() };
+    }
     if (path.includes('/schedules')) {
       return { type: 'schedules', data: this.parseSchedules() };
     }

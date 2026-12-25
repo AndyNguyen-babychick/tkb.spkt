@@ -2,22 +2,109 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
   <title>UTE TKB</title>
   <style>
     :root {
-      --primary: #0054a6; --primary-dark: #003d7a; --bg: #f4f6f9;
-      --card: #ffffff; --text: #1e293b; --muted: #64748b;
-      --border: #e2e8f0; --success: #16a34a;
-      --today-bg: #eef5fc; --today-border: #0054a6;
-      --exam-today-bg: #fff7ed; --exam-today-border: #ea580c;
+      --primary: #0054a6;
+      --primary-dark: #003d7a;
+      --primary-soft: #eef5fc;
+      --primary-border: #bfdbfe;
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --text-strong: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --success: #16a34a;
+      --success-soft: #dcfce7;
+      --success-text: #166534;
+      --danger: #dc2626;
+      --danger-soft: #fee2e2;
+      --danger-text: #991b1b;
+      --warn: #d97706;
+      --warn-soft: #fef3c7;
+      --warn-text: #92400e;
+      --today-bg: #eef5fc;
+      --today-border: #0054a6;
+      --exam-today-bg: #fff7ed;
+      --exam-today-border: #ea580c;
+      --exam-today-text: #9a3412;
+      --table-head: #f8fafc;
+      --nav-bg: #ffffff;
+      --shadow: 0 3px 10px rgba(0, 84, 166, 0.14);
     }
+
+    @media (prefers-color-scheme: dark) {
+      html:not([data-theme="light"]) {
+        --primary: #3b82f6;
+        --primary-dark: #93c5fd;
+        --primary-soft: #172554;
+        --primary-border: #1e3a8a;
+        --bg: #0b1120;
+        --card: #131c2e;
+        --text: #e2e8f0;
+        --text-strong: #f8fafc;
+        --muted: #94a3b8;
+        --border: #24324a;
+        --success: #22c55e;
+        --success-soft: #14532d;
+        --success-text: #86efac;
+        --danger: #ef4444;
+        --danger-soft: #450a0a;
+        --danger-text: #fca5a5;
+        --warn: #f59e0b;
+        --warn-soft: #451a03;
+        --warn-text: #fcd34d;
+        --today-bg: #172554;
+        --today-border: #60a5fa;
+        --exam-today-bg: #431407;
+        --exam-today-border: #fb923c;
+        --exam-today-text: #fdba74;
+        --table-head: #19243a;
+        --nav-bg: #0f172a;
+        --shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+      }
+    }
+
+    html[data-theme="dark"] {
+      --primary: #3b82f6;
+      --primary-dark: #93c5fd;
+      --primary-soft: #172554;
+      --primary-border: #1e3a8a;
+      --bg: #0b1120;
+      --card: #131c2e;
+      --text: #e2e8f0;
+      --text-strong: #f8fafc;
+      --muted: #94a3b8;
+      --border: #24324a;
+      --success: #22c55e;
+      --success-soft: #14532d;
+      --success-text: #86efac;
+      --danger: #ef4444;
+      --danger-soft: #450a0a;
+      --danger-text: #fca5a5;
+      --warn: #f59e0b;
+      --warn-soft: #451a03;
+      --warn-text: #fcd34d;
+      --today-bg: #172554;
+      --today-border: #60a5fa;
+      --exam-today-bg: #431407;
+      --exam-today-border: #fb923c;
+      --exam-today-text: #fdba74;
+      --table-head: #19243a;
+      --nav-bg: #0f172a;
+      --shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+    }
+
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
-    body { background: var(--bg); color: var(--text); padding-bottom: 72px; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 72px; transition: background 0.2s, color 0.2s; }
+
     .header {
-      background: var(--primary); color: #fff; padding: 12px 14px; display: flex;
-      justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10; gap: 8px;
+      background: #0054a6; color: #fff; padding: 12px 14px; display: flex;
+      justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 20; gap: 8px;
     }
+    html[data-theme="dark"] .header { background: #1e3a8a; }
     .header h1 { font-size: 16px; white-space: nowrap; }
     .header-actions { display: flex; gap: 6px; }
     .header-actions button {
@@ -25,82 +112,178 @@
       border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 12px; white-space: nowrap;
     }
     .header-actions button.btn-sync-ready { background: #16a34a; color: #ffffff; }
-    .header-actions button:disabled { background: #64748b; color: #cbd5e1; cursor: not-allowed; opacity: 0.75; }
-    .btn { width: 100%; padding: 13px; border: none; border-radius: 10px; font-weight: 600; font-size: 15px; cursor: pointer; background: var(--primary); color: #fff; }
-    .btn-outline { background: transparent; border: 1px solid var(--primary); color: var(--primary); margin-top: 8px; padding: 8px; font-size: 13px; }
+    .header-actions button:disabled { background: rgba(148,163,184,0.45); color: #e2e8f0; cursor: not-allowed; opacity: 0.75; }
+
+    #pull-indicator {
+      height: 0; overflow: hidden; text-align: center; font-size: 12px; font-weight: 600;
+      color: var(--primary-dark); background: var(--primary-soft); display: flex;
+      align-items: center; justify-content: center; transition: height 0.18s ease;
+    }
+
+    .btn { width: 100%; padding: 12px; border: none; border-radius: 10px; font-weight: 600; font-size: 14px; cursor: pointer; background: var(--primary); color: #fff; }
+    .btn-outline { background: transparent; border: 1px solid var(--primary); color: var(--primary); padding: 8px 10px; font-size: 13px; border-radius: 10px; cursor: pointer; font-weight: 600; }
     .btn-success { background: var(--success); }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: var(--text); cursor: pointer; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
+    .btn-sm-primary { border-color: var(--primary-border); background: var(--primary-soft); color: var(--primary-dark); }
+    .btn-sm-green { border-color: transparent; background: var(--success-soft); color: var(--success-text); }
+
     .tab-content { display: none; padding: 14px; }
     .tab-content.active { display: block; }
-    .card { background: var(--card); border-radius: 12px; padding: 14px; margin-bottom: 12px; border: 1px solid var(--border); }
-    .card-title { font-weight: 700; font-size: 15px; color: var(--primary-dark); margin-bottom: 6px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
-    .meta { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+
+    .card { background: var(--card); border-radius: 12px; padding: 13px; margin-bottom: 11px; border: 1px solid var(--border); }
+    .card-title { font-weight: 700; font-size: 14.5px; color: var(--primary-dark); margin-bottom: 6px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .meta { font-size: 12.5px; color: var(--muted); margin-bottom: 4px; line-height: 1.4; }
+    .card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border); }
+    .note-preview {
+      margin-top: 6px; padding: 7px 9px; border-radius: 8px; font-size: 12px;
+      background: var(--warn-soft); color: var(--warn-text); line-height: 1.35;
+    }
 
     /* Highlight lịch học hôm nay */
     .card.today-tkb {
       background: var(--today-bg);
       border: 2px solid var(--today-border);
       border-left: 6px solid var(--today-border);
-      box-shadow: 0 3px 10px rgba(0, 84, 166, 0.14);
+      box-shadow: var(--shadow);
     }
     .card.today-tkb .card-title { font-weight: 800; color: var(--primary-dark); }
-    .card.today-tkb .meta { color: #0f172a; font-weight: 600; }
+    .card.today-tkb .meta { color: var(--text-strong); font-weight: 500; }
 
-    /* Highlight lịch thi hôm nay */
+    /* Highlight lịch thi hôm nay & sắp thi */
     .card.today-exam {
       background: var(--exam-today-bg);
       border: 2px solid var(--exam-today-border);
       border-left: 6px solid var(--exam-today-border);
-      box-shadow: 0 3px 10px rgba(234, 88, 12, 0.15);
+      box-shadow: var(--shadow);
     }
-    .card.today-exam .card-title { font-weight: 800; color: #9a3412; }
-    .card.today-exam .meta { color: #431407; font-weight: 600; }
+    .card.today-exam .card-title { font-weight: 800; color: var(--exam-today-text); }
+    .card.today-exam .meta { color: var(--text-strong); }
+    .card.past-exam { opacity: 0.65; }
 
-    .badge-today {
-      display: inline-block; background: var(--primary); color: #fff;
-      font-size: 10px; font-weight: 800; padding: 3px 7px; border-radius: 999px;
-      white-space: nowrap; flex-shrink: 0;
+    .badge {
+      display: inline-block; font-size: 10px; font-weight: 800; padding: 3px 7px;
+      border-radius: 999px; white-space: nowrap; flex-shrink: 0;
     }
-    .badge-exam-today { background: var(--exam-today-border); }
+    .badge-today { background: var(--primary); color: #fff; }
+    .badge-ongoing { background: var(--success); color: #fff; }
+    .badge-exam-today { background: var(--exam-today-border); color: #fff; }
+    .badge-soon { background: var(--warn-soft); color: var(--warn-text); }
+    .badge-past { background: var(--border); color: var(--muted); }
+
+    .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    .chip-group { display: flex; gap: 6px; }
+    .chip {
+      padding: 6px 11px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--card); color: var(--muted); font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    /* Bảng lưới TKB */
+    .grid-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--border); background: var(--card); }
+    .tkb-grid { width: 100%; min-width: 560px; border-collapse: collapse; font-size: 11px; }
+    .tkb-grid th, .tkb-grid td { border: 1px solid var(--border); padding: 4px; text-align: center; vertical-align: top; }
+    .tkb-grid th { background: var(--table-head); color: var(--muted); font-weight: 700; padding: 7px 4px; }
+    .tkb-grid th.is-today-col { background: var(--primary-soft); color: var(--primary-dark); }
+    .tkb-grid td.period-col {
+      position: sticky; left: 0; background: var(--table-head); font-weight: 700;
+      color: var(--muted); z-index: 2; width: 42px; vertical-align: middle; font-size: 10px;
+    }
+    .grid-cell-card {
+      border-radius: 6px; padding: 5px 4px; font-size: 10.5px; line-height: 1.25;
+      background: var(--primary-soft); color: var(--primary-dark); border: 1px solid var(--primary-border);
+      text-align: left; cursor: pointer;
+    }
+    .grid-cell-card.alt-1 { background: #dcfce7; color: #166534; border-color: #86efac; }
+    .grid-cell-card.alt-2 { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+    .grid-cell-card.alt-3 { background: #f3e8ff; color: #6b21a8; border-color: #d8b4fe; }
+    .grid-cell-card.alt-4 { background: #ffe4e6; color: #9f1239; border-color: #fda4af; }
+    html[data-theme="dark"] .grid-cell-card.alt-1 { background: #14532d; color: #bbf7d0; border-color: #166534; }
+    html[data-theme="dark"] .grid-cell-card.alt-2 { background: #451a03; color: #fde68a; border-color: #92400e; }
+    html[data-theme="dark"] .grid-cell-card.alt-3 { background: #3b0764; color: #e9d5ff; border-color: #6b21a8; }
+    html[data-theme="dark"] .grid-cell-card.alt-4 { background: #4c0519; color: #fecdd3; border-color: #9f1239; }
+    .grid-cell-card b { display: block; font-size: 10.5px; margin-bottom: 2px; }
 
     .sync-bar { position: fixed; bottom: 64px; left: 12px; right: 12px; z-index: 9; }
     .sync-bar-row { display: flex; gap: 8px; width: 100%; }
     .sync-bar-row .btn {
-      flex: 1;
-      width: 0;
-      padding: 12px 8px;
-      font-size: 13px;
-      white-space: nowrap;
-      border-radius: 10px;
-    }
-    .sync-bar-row .btn-danger {
-      background: #dc2626 !important;
-      color: #ffffff !important;
+      flex: 1; width: 0; padding: 11px 8px; font-size: 12.5px; white-space: nowrap; border-radius: 10px;
     }
 
-    .status-banner { background: #eef5fc; border: 1px solid #bfdbfe; color: var(--primary-dark); padding: 10px 12px; border-radius: 10px; font-size: 13px; margin-bottom: 12px; }
-    .sub-tabs { display: flex; overflow-x: auto; gap: 8px; padding: 6px 0 12px; white-space: nowrap; }
-    .sub-tab { padding: 8px 14px; border-radius: 20px; border: 1px solid var(--border); background: #fff; font-size: 13px; cursor: pointer; color: var(--muted); }
-    .sub-tab.active { background: var(--primary); color: #fff; border-color: var(--primary); font-weight: 600; }
-    .summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
-    .summary-box { background: #eef5fc; padding: 10px; border-radius: 10px; text-align: center; }
-    .summary-box .val { font-size: 18px; font-weight: 800; color: var(--primary); }
-    .summary-box .lbl { font-size: 11px; color: var(--muted); }
-    table { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; border-radius: 10px; overflow: hidden; }
-    th, td { padding: 10px 8px; border-bottom: 1px solid var(--border); text-align: center; }
-    th:first-child, td:first-child { text-align: left; }
-    th { background: #f8fafc; font-weight: 600; color: var(--muted); }
-    .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; height: 58px; background: #fff; border-top: 1px solid var(--border); display: flex; z-index: 20; }
-    .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12px; color: var(--muted); cursor: pointer; }
-    .nav-item.active { color: var(--primary); font-weight: 700; }
+    .status-banner {
+      background: var(--primary-soft); border: 1px solid var(--primary-border); color: var(--primary-dark);
+      padding: 10px 12px; border-radius: 10px; font-size: 12.5px; margin-bottom: 10px; line-height: 1.4;
+    }
+    .status-banner.warning {
+      background: var(--warn-soft); border-color: var(--warn); color: var(--warn-text);
+    }
+
+    .sub-tabs { display: flex; overflow-x: auto; gap: 8px; padding: 2px 0 10px; white-space: nowrap; }
+    .sub-tab { padding: 7px 13px; border-radius: 20px; border: 1px solid var(--border); background: var(--card); font-size: 12.5px; cursor: pointer; color: var(--muted); font-weight: 600; }
+    .sub-tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .summary-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+    .summary-box { background: var(--primary-soft); border: 1px solid var(--primary-border); padding: 10px 6px; border-radius: 10px; text-align: center; }
+    .summary-box .val { font-size: 17px; font-weight: 800; color: var(--primary-dark); }
+    .summary-box .lbl { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+
+    .marks-table-wrap { overflow-x: auto; border-radius: 10px; border: 1px solid var(--border); background: var(--card); }
+    table.marks-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    table.marks-table th, table.marks-table td { padding: 9px 7px; border-bottom: 1px solid var(--border); text-align: center; }
+    table.marks-table th:first-child, table.marks-table td:first-child { text-align: left; }
+    table.marks-table th { background: var(--table-head); font-weight: 600; color: var(--muted); }
+    tr.mark-pass td:last-child { color: var(--success-text); font-weight: 700; }
+    tr.mark-fail { background: var(--danger-soft); }
+    tr.mark-fail td { color: var(--danger-text); }
+    tr.mark-pending td { color: var(--muted); font-style: italic; }
+
+    /* Dự đoán GPA */
+    .predictor-box { margin-top: 12px; }
+    .pred-row { display: grid; grid-template-columns: 1fr 56px 68px 28px; gap: 6px; align-items: center; margin-bottom: 8px; }
+    .input {
+      width: 100%; padding: 8px 9px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 12.5px;
+    }
+    .pred-del { border: none; background: var(--danger-soft); color: var(--danger-text); width: 28px; height: 32px; border-radius: 8px; cursor: pointer; font-weight: 700; }
+    .pred-result {
+      margin-top: 10px; padding: 10px; border-radius: 10px; background: var(--primary-soft);
+      border: 1px solid var(--primary-border); display: grid; grid-template-columns: 1fr 1fr; gap: 8px; text-align: center;
+    }
+
+    /* Bottom nav */
+    .bottom-nav { position: fixed; bottom: 0; left: 0; right: 0; height: 58px; background: var(--nav-bg); border-top: 1px solid var(--border); display: flex; z-index: 20; }
+    .nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11.5px; color: var(--muted); cursor: pointer; }
+    .nav-item.active { color: var(--primary-dark); font-weight: 700; }
     .nav-item span { font-size: 18px; margin-bottom: 2px; }
 
-    /* Style riêng cho tab Tôi */
+    /* Tab Tôi */
     .profile-wrap { min-height: calc(100vh - 150px); display: flex; flex-direction: column; justify-content: space-between; }
-    .info-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 14px; }
+    .info-row { display: flex; justify-content: space-between; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--border); font-size: 13.5px; }
     .info-row:last-child { border-bottom: none; }
     .info-label { color: var(--muted); font-weight: 500; }
-    .info-value { color: var(--text); font-weight: 700; text-align: right; }
+    .info-value { color: var(--text-strong); font-weight: 700; text-align: right; }
+    .theme-selector { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; }
+    .theme-btn {
+      padding: 8px 6px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg); color: var(--text); font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .theme-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
     .profile-footer { text-align: center; font-size: 13px; color: var(--muted); padding: 18px 0 8px; font-weight: 600; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 50;
+      display: none; align-items: flex-end; justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-sheet {
+      width: 100%; max-width: 520px; background: var(--card); border-radius: 16px 16px 0 0;
+      padding: 16px; border-top: 1px solid var(--border); max-height: 85vh; overflow-y: auto;
+    }
+    .modal-sheet h3 { font-size: 15px; color: var(--primary-dark); margin-bottom: 10px; }
+    .field-label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 4px; font-weight: 600; }
+    textarea.input { min-height: 76px; resize: vertical; }
+    .modal-actions { display: flex; gap: 8px; margin-top: 12px; }
   </style>
 </head>
 <body>
@@ -112,12 +295,23 @@
       <button id="btn-sync" disabled onclick="triggerFullSync()">🔄 Đồng bộ</button>
     </div>
   </div>
+  <div id="pull-indicator">⬇ Kéo xuống để đồng bộ...</div>
 
   <!-- TAB 1: TKB -->
   <div id="tab-tkb" class="tab-content active">
     <div class="status-banner" id="sync-status-text">Nhấn <b>Login</b> để đăng nhập tài khoản sinh viên.</div>
+    <div class="toolbar">
+      <div class="chip-group">
+        <button class="chip active" id="filter-week" onclick="setTkbFilter('all')">Cả tuần</button>
+        <button class="chip" id="filter-today" onclick="setTkbFilter('today')">Hôm nay</button>
+      </div>
+      <div class="chip-group">
+        <button class="chip active" id="view-list" onclick="setTkbView('list')">☰ DS</button>
+        <button class="chip" id="view-grid" onclick="setTkbView('grid')">▦ Bảng</button>
+      </div>
+    </div>
     <div id="tkb-list"></div>
-    <div style="height: 54px;"></div>
+    <div style="height: 58px;"></div>
     <div class="sync-bar">
       <div class="sync-bar-row">
         <button class="btn btn-success" onclick="syncAllTKB()">+ Đồng bộ tất cả</button>
@@ -129,7 +323,7 @@
   <!-- TAB 2: LỊCH THI -->
   <div id="tab-exam" class="tab-content">
     <div id="exam-list"></div>
-    <div style="height: 54px;"></div>
+    <div style="height: 58px;"></div>
     <div class="sync-bar">
       <div class="sync-bar-row">
         <button class="btn btn-success" onclick="syncAllExam()">+ Đồng bộ tất cả</button>
@@ -142,14 +336,35 @@
   <div id="tab-marks" class="tab-content">
     <div class="sub-tabs" id="mark-sub-tabs"></div>
     <div class="summary-grid">
-      <div class="summary-box"><div class="val" id="gpa-val">--</div><div class="lbl">ĐTB Học kỳ</div></div>
-      <div class="summary-box"><div class="val" id="tc-dk">--</div><div class="lbl">Tín chỉ ĐK</div></div>
-      <div class="summary-box"><div class="val" id="tc-dat">--</div><div class="lbl">Tín chỉ Đạt</div></div>
+      <div class="summary-box"><div class="val" id="gpa-val">--</div><div class="lbl" id="gpa-lbl">ĐTB Học kỳ</div></div>
+      <div class="summary-box"><div class="val" id="tc-dk">0</div><div class="lbl">Tín chỉ ĐK</div></div>
+      <div class="summary-box"><div class="val" id="tc-dat">0</div><div class="lbl">Tín chỉ Đạt</div></div>
     </div>
-    <table>
-      <thead><tr><th>Tên môn học</th><th>TC</th><th>Chữ</th><th>Hệ 4</th><th>Hệ 10</th></tr></thead>
-      <tbody id="marks-tbody"></tbody>
-    </table>
+
+    <div class="card" id="cumulative-card" style="display:none; padding: 10px 12px;">
+      <div style="font-size:12px; font-weight:700; color:var(--primary-dark); margin-bottom:4px;">Tổng kết tích lũy (từ cổng trường)</div>
+      <div class="meta" id="cumulative-text"></div>
+    </div>
+
+    <div class="marks-table-wrap">
+      <table class="marks-table">
+        <thead><tr><th>Tên môn học</th><th>TC</th><th>Chữ</th><th>Hệ 4</th><th>Hệ 10</th></tr></thead>
+        <tbody id="marks-tbody"></tbody>
+      </table>
+    </div>
+
+    <div class="card predictor-box">
+      <div class="card-title" style="margin-bottom:4px;">
+        <span>🎯 Dự đoán GPA</span>
+        <button class="btn-sm btn-sm-primary" onclick="togglePredictor()" id="btn-toggle-pred">Mở</button>
+      </div>
+      <div id="predictor-body" style="display:none; margin-top:8px;">
+        <div class="meta">Thêm điểm dự kiến của các môn đang học để ước tính GPA tích lũy.</div>
+        <div id="pred-rows" style="margin-top:8px;"></div>
+        <button class="btn-sm btn-sm-primary" style="width:100%; justify-content:center; padding:8px;" onclick="addPredRow()">+ Thêm môn dự kiến</button>
+        <div class="pred-result" id="pred-result"></div>
+      </div>
+    </div>
   </div>
 
   <!-- TAB 4: TÔI -->
@@ -158,27 +373,49 @@
       <div>
         <div class="card">
           <div class="card-title">Thông tin sinh viên</div>
-          <div class="info-row">
-            <span class="info-label">Tên</span>
-            <span class="info-value" id="me-name">--</span>
+          <div class="info-row"><span class="info-label">Tên</span><span class="info-value" id="me-name">--</span></div>
+          <div class="info-row"><span class="info-label">MSSV</span><span class="info-value" id="me-mssv">--</span></div>
+          <div class="info-row"><span class="info-label">Lớp</span><span class="info-value" id="me-class">--</span></div>
+          <div class="info-row"><span class="info-label">Niên khóa</span><span class="info-value" id="me-year">--</span></div>
+          <div class="info-row"><span class="info-label">Đồng bộ gần nhất</span><span class="info-value" id="me-last-sync" style="font-size:12px;">Chưa đồng bộ</span></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title" style="margin-bottom:4px;">Giao diện</div>
+          <div class="theme-selector">
+            <button class="theme-btn" id="theme-system" onclick="setTheme('system')">Hệ thống</button>
+            <button class="theme-btn" id="theme-light" onclick="setTheme('light')">☀️ Sáng</button>
+            <button class="theme-btn" id="theme-dark" onclick="setTheme('dark')">🌙 Tối</button>
           </div>
-          <div class="info-row">
-            <span class="info-label">MSSV</span>
-            <span class="info-value" id="me-mssv">--</span>
+        </div>
+
+        <div class="card">
+          <div class="card-title" style="margin-bottom:8px;">
+            <span>Ứng dụng</span>
+            <span id="app-version" style="font-size:12px; color:var(--muted); font-weight:600;">v1.3</span>
           </div>
-          <div class="info-row">
-            <span class="info-label">Lớp</span>
-            <span class="info-value" id="me-class">--</span>
-          </div>
-          <div class="info-row">
-            <span class="info-label">Niên khóa</span>
-            <span class="info-value" id="me-year">--</span>
-          </div>
+          <button class="btn-outline" style="width:100%; margin-bottom:8px;" onclick="manualCheckUpdate()">🔄 Kiểm tra cập nhật</button>
+          <button class="btn btn-danger" onclick="logoutAndClear()">🚪 Đăng xuất &amp; xóa dữ liệu</button>
         </div>
       </div>
 
       <div class="profile-footer">
         Ứng dụng được phát triển bởi Andy
+      </div>
+    </div>
+  </div>
+
+  <!-- NOTE / ONLINE LINK MODAL -->
+  <div class="modal-backdrop" id="note-modal" onclick="if(event.target===this) closeNoteModal()">
+    <div class="modal-sheet">
+      <h3 id="note-modal-title">Ghi chú &amp; Link học online</h3>
+      <label class="field-label">Link học online (Google Meet / Zoom / Classroom)</label>
+      <input class="input" id="note-link" type="url" placeholder="https://meet.google.com/..." />
+      <label class="field-label">Ghi chú / Deadline bài tập</label>
+      <textarea class="input" id="note-text" placeholder="VD: Nộp báo cáo nhóm thứ 6, ôn chương 3..."></textarea>
+      <div class="modal-actions">
+        <button class="btn-outline" style="flex:1;" onclick="closeNoteModal()">Đóng</button>
+        <button class="btn btn-success" style="flex:1;" onclick="saveSubjectNote()">Lưu</button>
       </div>
     </div>
   </div>
@@ -193,21 +430,113 @@
   <script>
     const LOGIN_URL = 'https://online.hcmute.edu.vn/';
     const MARK_TABS = ['Chuyển/Miễn/Bảo Lưu', 'HK01 2026-2027', 'HK02 2026-2027', 'HK03 2026-2027'];
+    const PERIOD_START = {1:'07:00',2:'07:50',3:'08:40',4:'09:40',5:'10:30',6:'11:20',7:'12:30',8:'13:20',9:'14:10',10:'15:10',11:'16:00',12:'16:50',13:'18:00',14:'18:50',15:'19:40',16:'20:30'};
+    const PERIOD_END   = {1:'07:50',2:'08:40',3:'09:30',4:'10:30',5:'11:20',6:'12:10',7:'13:20',8:'14:10',9:'15:00',10:'16:00',11:'16:50',12:'17:40',13:'18:50',14:'19:40',15:'20:30',16:'21:30'};
 
     let isLoggedIn = localStorage.getItem('ute_logged_in') === '1';
-    let tkbData = JSON.parse(localStorage.getItem('ute_tkb') || '[]');
-    let examData = JSON.parse(localStorage.getItem('ute_exam') || '[]');
-    let marksData = JSON.parse(localStorage.getItem('ute_marks') || '{}');
-    let infoData = JSON.parse(localStorage.getItem('ute_info') || '{}');
+    let sessionExpired = false;
+    let tkbData = safeJsonParse(localStorage.getItem('ute_tkb'), []);
+    let examData = safeJsonParse(localStorage.getItem('ute_exam'), []);
+    let marksData = safeJsonParse(localStorage.getItem('ute_marks'), {});
+    let marksSummary = safeJsonParse(localStorage.getItem('ute_marks_summary'), null);
+    let infoData = safeJsonParse(localStorage.getItem('ute_info'), {});
+    let subjectNotes = safeJsonParse(localStorage.getItem('ute_subject_notes'), {});
+    let lastSyncedAt = localStorage.getItem('ute_last_sync') || '';
+    let predCourses = safeJsonParse(localStorage.getItem('ute_pred_courses'), []);
+    let currentMarkTab = '';
+    let tkbFilter = localStorage.getItem('ute_tkb_filter') || 'all';
+    let tkbView = localStorage.getItem('ute_tkb_view') || 'list';
+    let editingNoteKey = '';
+
+    function safeJsonParse(raw, fallback) {
+      try {
+        const val = JSON.parse(raw);
+        return val === null || val === undefined ? fallback : val;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function esc(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function applyTheme(mode) {
+      const root = document.documentElement;
+      if (mode === 'light' || mode === 'dark') {
+        root.setAttribute('data-theme', mode);
+      } else {
+        root.removeAttribute('data-theme');
+      }
+      ['system', 'light', 'dark'].forEach(k => {
+        const el = document.getElementById('theme-' + k);
+        if (el) el.classList.toggle('active', k === (mode || 'system'));
+      });
+    }
+
+    function setTheme(mode) {
+      localStorage.setItem('ute_theme', mode);
+      applyTheme(mode);
+    }
 
     function getCurrentWeekKey() {
       const now = new Date();
-      const day = (now.getDay() + 6) % 7; // Thứ 2 = 0
+      const day = (now.getDay() + 6) % 7;
       const monday = new Date(now);
       monday.setDate(now.getDate() - day);
-      const dd = String(monday.getDate()).padStart(2, '0');
-      const mm = String(monday.getMonth() + 1).padStart(2, '0');
-      return `${monday.getFullYear()}-${mm}-${dd}`;
+      return `${monday.getFullYear()}-${String(monday.getMonth() + 1).padStart(2, '0')}-${String(monday.getDate()).padStart(2, '0')}`;
+    }
+
+    function parseDateDDMMYYYY(dateStr) {
+      const m = (dateStr || '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (!m) return null;
+      return new Date(+m[3], +m[2] - 1, +m[1]);
+    }
+
+    function formatDateDDMMYYYY(d) {
+      return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+    }
+
+    /**
+     * Computes exact class date from HCMUTE weekRange (e.g. "14/12/2026-20/12/2026").
+     * Falls back to the phone's current week if weekRange is missing or invalid.
+     */
+    function getDateForDayIndex(dayIndex, weekRange) {
+      const m = (weekRange || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      let monday;
+      if (m) {
+        monday = new Date(+m[3], +m[2] - 1, +m[1]);
+      } else {
+        const now = new Date();
+        const currentDay = (now.getDay() + 6) % 7;
+        monday = new Date(now);
+        monday.setDate(now.getDate() - currentDay);
+      }
+      const target = new Date(monday);
+      target.setDate(monday.getDate() + (Number(dayIndex) || 0));
+      return formatDateDDMMYYYY(target);
+    }
+
+    function getTodayInfo() {
+      const now = new Date();
+      const dayNames = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+      return {
+        dateStr: formatDateDDMMYYYY(now),
+        dayName: dayNames[now.getDay()],
+        minutes: now.getHours() * 60 + now.getMinutes(),
+        todayMidnight: new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+      };
+    }
+
+    function timeToMinutes(hhmm) {
+      const parts = (hhmm || '').split(':');
+      if (parts.length < 2) return -1;
+      return parseInt(parts[0], 10) * 60 + parseInt(parts[1], 10);
     }
 
     function formatTkbCalendarTitle(item) {
@@ -218,28 +547,71 @@
       return `${cleanName}${dayText ? ' ' + dayText : ''} (${yearText}) (${item.date})`;
     }
 
-    function getTodayInfo() {
-      const now = new Date();
-      const dd = String(now.getDate()).padStart(2, '0');
-      const mm = String(now.getMonth() + 1).padStart(2, '0');
-      const yyyy = now.getFullYear();
-      const dayNames = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
-      return { dateStr: `${dd}/${mm}/${yyyy}`, dayName: dayNames[now.getDay()] };
+    function parsePeriodsRange(periodsStr) {
+      const m = (periodsStr || '').match(/(\d+)\s*->\s*(\d+)/);
+      if (m) return { start: +m[1], end: +m[2] };
+      const single = (periodsStr || '').match(/(\d+)/);
+      if (single) return { start: +single[1], end: +single[1] };
+      return null;
+    }
+
+    function parsePeriodsToTime(periodsStr) {
+      const range = parsePeriodsRange(periodsStr);
+      if (range) {
+        return { start: PERIOD_START[range.start] || '18:00', end: PERIOD_END[range.end] || '21:30' };
+      }
+      return { start: '18:00', end: '21:30' };
+    }
+
+    function addMinutesToTime(timeStr, mins) {
+      const parts = (timeStr || '07:30').split(':');
+      const total = (parseInt(parts[0], 10) || 0) * 60 + (parseInt(parts[1], 10) || 0) + mins;
+      return `${String(Math.floor(total / 60) % 24).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+    }
+
+    function getSubjectNoteKey(item) {
+      return (item.code || item.subject || '').trim().toLowerCase();
+    }
+
+    function extractUrlFromText(text) {
+      const m = (text || '').match(/https?:\/\/[^\s]+/i);
+      return m ? m[0] : '';
     }
 
     function updateAuthUI() {
       const btnSync = document.getElementById('btn-sync');
       const statusEl = document.getElementById('sync-status-text');
-      if (isLoggedIn) {
+      const lastSyncText = lastSyncedAt ? `<br><span style="opacity:0.85;">Lần đồng bộ gần nhất: <b>${esc(lastSyncedAt)}</b></span>` : '';
+
+      if (sessionExpired) {
+        btnSync.disabled = true;
+        btnSync.classList.remove('btn-sync-ready');
+        btnSync.innerText = '🔄 Đồng bộ';
+        statusEl.className = 'status-banner warning';
+        statusEl.innerHTML = '⚠️ Phiên đăng nhập đã hết hạn. Nhấn <b>Login</b> để đăng nhập lại.' + lastSyncText;
+      } else if (isLoggedIn) {
         btnSync.disabled = false;
         btnSync.classList.add('btn-sync-ready');
         btnSync.innerText = '🔄 Đồng bộ';
-        statusEl.innerHTML = '✓ Đã đăng nhập. Nhấn <b>Đồng bộ</b> để cập nhật TKB, Lịch thi, Điểm & Thông tin SV.';
+        statusEl.className = 'status-banner';
+        statusEl.innerHTML = '✓ Đã đăng nhập. Nhấn <b>Đồng bộ</b> (hoặc kéo xuống) để cập nhật dữ liệu.' + lastSyncText;
       } else {
         btnSync.disabled = true;
         btnSync.classList.remove('btn-sync-ready');
         btnSync.innerText = '🔄 Đồng bộ';
-        statusEl.innerHTML = 'Nhấn <b>Login</b> để đăng nhập tài khoản sinh viên.';
+        statusEl.className = 'status-banner';
+        statusEl.innerHTML = 'Nhấn <b>Login</b> để đăng nhập tài khoản sinh viên.' + lastSyncText;
+      }
+
+      const meLastSync = document.getElementById('me-last-sync');
+      if (meLastSync) meLastSync.innerText = lastSyncedAt || 'Chưa đồng bộ';
+    }
+
+    function pushWidgetData() {
+      if (window.AndroidBridge && window.AndroidBridge.updateWidgetData) {
+        try {
+          window.AndroidBridge.updateWidgetData(JSON.stringify(tkbData || []));
+        } catch (e) {}
       }
     }
 
@@ -250,53 +622,32 @@
 
     window.onLoginCompleted = function() {
       isLoggedIn = true;
+      sessionExpired = false;
       localStorage.setItem('ute_logged_in', '1');
+      updateAuthUI();
+    };
+
+    window.onSessionExpired = function() {
+      isLoggedIn = false;
+      sessionExpired = true;
+      localStorage.setItem('ute_logged_in', '0');
       updateAuthUI();
     };
 
     function triggerFullSync() {
       if (!isLoggedIn) return;
       document.getElementById('btn-sync').innerText = '⏳ Đang tải...';
+      document.getElementById('sync-status-text').className = 'status-banner';
       document.getElementById('sync-status-text').innerHTML = 'Đang đồng bộ dữ liệu...';
       if (window.AndroidBridge) window.AndroidBridge.startFullSync();
     }
 
     window.onSyncFinished = function() {
-      document.getElementById('btn-sync').innerText = '🔄 Đồng bộ';
-      document.getElementById('sync-status-text').innerHTML = '✓ Đã đồng bộ & lưu toàn bộ dữ liệu lúc ' + new Date().toLocaleTimeString('vi-VN');
-    };
-
-    function getNextDateForDayIndex(dayIndex) {
       const now = new Date();
-      const currentDay = (now.getDay() + 6) % 7;
-      const diff = dayIndex - currentDay;
-      const target = new Date(now);
-      target.setDate(now.getDate() + diff);
-      const dd = String(target.getDate()).padStart(2, '0');
-      const mm = String(target.getMonth() + 1).padStart(2, '0');
-      return `${dd}/${mm}/${target.getFullYear()}`;
-    }
-
-    const PERIOD_START = {1:'07:00',2:'07:50',3:'08:40',4:'09:40',5:'10:30',6:'11:20',7:'12:30',8:'13:20',9:'14:10',10:'15:10',11:'16:00',12:'16:50',13:'18:00',14:'18:50',15:'19:40',16:'20:30'};
-    const PERIOD_END   = {1:'07:50',2:'08:40',3:'09:30',4:'10:30',5:'11:20',6:'12:10',7:'13:20',8:'14:10',9:'15:00',10:'16:00',11:'16:50',12:'17:40',13:'18:50',14:'19:40',15:'20:30',16:'21:30'};
-
-    function parsePeriodsToTime(periodsStr) {
-      const m = (periodsStr || '').match(/(\d+)\s*->\s*(\d+)/);
-      if (m) {
-        return { start: PERIOD_START[+m[1]] || '18:00', end: PERIOD_END[+m[2]] || '21:30' };
-      }
-      return { start: '18:00', end: '21:30' };
-    }
-
-    function addMinutesToTime(timeStr, mins) {
-      const parts = (timeStr || '07:30').split(':');
-      const h = parseInt(parts[0], 10) || 0;
-      const m = parseInt(parts[1], 10) || 0;
-      const total = h * 60 + m + mins;
-      const eh = String(Math.floor(total / 60) % 24).padStart(2, '0');
-      const em = String(total % 60).padStart(2, '0');
-      return `${eh}:${em}`;
-    }
+      lastSyncedAt = `${now.toLocaleTimeString('vi-VN', {hour:'2-digit', minute:'2-digit'})} - ${formatDateDDMMYYYY(now)}`;
+      localStorage.setItem('ute_last_sync', lastSyncedAt);
+      updateAuthUI();
+    };
 
     window.onHcmuteData = function(payload) {
       if (!payload || !payload.type || !payload.data) return;
@@ -307,18 +658,24 @@
           const days = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'CN'];
           tkbData = items.map(it => {
             const times = parsePeriodsToTime(it.periods);
+            const wk = it.weekRange || payload.data.weekRange || '';
             return {
               subject: it.subject + (it.code ? ` (${it.code})` : ''),
-              dayLabel: `${days[it.dayIndex] || ''} (${it.weekRange || payload.data.weekRange || ''})`,
-              date: getNextDateForDayIndex(it.dayIndex),
+              code: it.code || '',
+              dayIndex: Number(it.dayIndex) || 0,
+              weekRange: wk,
+              dayLabel: `${days[it.dayIndex] || ''} (${wk})`,
+              date: getDateForDayIndex(it.dayIndex, wk),
               start: times.start,
               end: times.end,
+              periodsRaw: it.periods || '',
               periods: it.periods ? `Tiết ${it.periods}` : '',
               room: it.room || 'Online',
               lecturer: it.lecturer || ''
             };
           });
           localStorage.setItem('ute_tkb', JSON.stringify(tkbData));
+          pushWidgetData();
           renderTKB();
         }
       }
@@ -345,18 +702,31 @@
 
       if (payload.type === 'marks') {
         const subjects = (payload.data && payload.data.subjects) || [];
+        if (payload.data && payload.data.summary) {
+          marksSummary = payload.data.summary;
+          localStorage.setItem('ute_marks_summary', JSON.stringify(marksSummary));
+        }
         if (subjects.length > 0) {
           const grouped = {};
           subjects.forEach(s => {
             const key = (s.year === 'Miễn/Chuyển') ? 'Chuyển/Miễn/Bảo Lưu' : `${s.term} ${s.year}`;
             if (!grouped[key]) grouped[key] = [];
+            const raw10 = (s.score10 || '').trim();
             grouped[key].push({
-              name: s.name, tc: s.credits, qt: s.letter || '-', thi: s.score4 || '-', tk: parseFloat(s.score10) || 0
+              code: s.code || '',
+              name: s.name,
+              tc: s.credits,
+              qt: s.letter || '-',
+              thi: s.score4 || '-',
+              tk: raw10 === '' ? null : parseFloat(raw10),
+              rawScore10: raw10,
+              passed: !!s.passed
             });
           });
           marksData = Object.assign(marksData, grouped);
           localStorage.setItem('ute_marks', JSON.stringify(marksData));
           renderMarkSubTabs();
+          renderPredictor();
         }
       }
 
@@ -373,94 +743,380 @@
       document.getElementById('tab-' + tabId).classList.add('active');
       document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
       el.classList.add('active');
+      window.scrollTo(0, 0);
+    }
+
+    function setTkbFilter(filter) {
+      tkbFilter = filter;
+      localStorage.setItem('ute_tkb_filter', filter);
+      renderTKB();
+    }
+
+    function setTkbView(view) {
+      tkbView = view;
+      localStorage.setItem('ute_tkb_view', view);
+      renderTKB();
+    }
+
+    function isItemToday(item, today) {
+      if (item.date && item.date === today.dateStr) return true;
+      if (!item.date && item.dayLabel && item.dayLabel.startsWith(today.dayName)) return true;
+      return false;
     }
 
     function renderTKB() {
+      document.getElementById('filter-week').classList.toggle('active', tkbFilter === 'all');
+      document.getElementById('filter-today').classList.toggle('active', tkbFilter === 'today');
+      document.getElementById('view-list').classList.toggle('active', tkbView === 'list');
+      document.getElementById('view-grid').classList.toggle('active', tkbView === 'grid');
+
       const el = document.getElementById('tkb-list');
-      if (tkbData.length === 0) {
-        el.innerHTML = '<div class="card" style="text-align:center;color:#64748b;">Chưa có dữ liệu TKB. Hãy đăng nhập và nhấn Đồng bộ.</div>';
+      if (!tkbData || tkbData.length === 0) {
+        el.innerHTML = '<div class="card" style="text-align:center;color:var(--muted);">Chưa có dữ liệu TKB. Hãy đăng nhập và nhấn <b>Đồng bộ</b>.</div>';
         return;
       }
 
-      const { dateStr, dayName } = getTodayInfo();
-      const isTodayTKB = (item) =>
-        item.date === dateStr || (item.dayLabel && item.dayLabel.startsWith(dayName));
+      const today = getTodayInfo();
+      if (tkbView === 'grid') {
+        renderTkbGrid(el, today);
+        return;
+      }
 
-      const sorted = [...tkbData].sort((a, b) => Number(isTodayTKB(b)) - Number(isTodayTKB(a)));
+      let list = [...tkbData];
+      if (tkbFilter === 'today') {
+        list = list.filter(it => isItemToday(it, today));
+        if (list.length === 0) {
+          el.innerHTML = '<div class="card" style="text-align:center;color:var(--muted);">Hôm nay bạn không có lịch học 🎉</div>';
+          return;
+        }
+      }
 
-      el.innerHTML = sorted.map(item => {
-        const isToday = isTodayTKB(item);
+      list.sort((a, b) => {
+        const ta = Number(isItemToday(a, today));
+        const tb = Number(isItemToday(b, today));
+        if (ta !== tb) return tb - ta;
+        if ((a.dayIndex ?? 9) !== (b.dayIndex ?? 9)) return (a.dayIndex ?? 9) - (b.dayIndex ?? 9);
+        return timeToMinutes(a.start) - timeToMinutes(b.start);
+      });
+
+      el.innerHTML = list.map((item, idx) => {
+        const isToday = isItemToday(item, today);
+        const stMin = timeToMinutes(item.start);
+        const enMin = timeToMinutes(item.end);
+        const isOngoing = isToday && stMin >= 0 && enMin >= 0 && today.minutes >= stMin && today.minutes <= enMin;
+        const noteKey = getSubjectNoteKey(item);
+        const saved = subjectNotes[noteKey] || {};
+        const onlineUrl = saved.link || extractUrlFromText(item.room);
+        const originalIdx = tkbData.indexOf(item);
+
+        let badgeHtml = '';
+        if (isOngoing) badgeHtml = '<span class="badge badge-ongoing">● ĐANG HỌC</span>';
+        else if (isToday) badgeHtml = '<span class="badge badge-today">HÔM NAY</span>';
+
         return `
         <div class="card ${isToday ? 'today-tkb' : ''}">
           <div class="card-title">
-            <span>${item.subject}</span>
-            ${isToday ? '<span class="badge-today">HÔM NAY</span>' : ''}
+            <span>${esc(item.subject)}</span>
+            ${badgeHtml}
           </div>
-          <div class="meta">📅 ${item.dayLabel || ''} - <b>${item.date || ''}</b> | ⏰ ${item.periods} (${item.start} - ${item.end})</div>
-          <div class="meta">📍 Phòng: ${item.room} | 👤 ${item.lecturer}</div>
+          <div class="meta">📅 ${esc(item.dayLabel || '')} - <b>${esc(item.date || '')}</b> | ⏰ ${esc(item.periods)} (${esc(item.start)} - ${esc(item.end)})</div>
+          <div class="meta">📍 Phòng: ${esc(item.room)} ${item.lecturer ? '| 👤 ' + esc(item.lecturer) : ''}</div>
+          ${saved.note ? `<div class="note-preview">📌 ${esc(saved.note)}</div>` : ''}
+          <div class="card-actions">
+            <button class="btn-sm btn-sm-primary" onclick="addTkbSingle(${originalIdx})">+ Lịch</button>
+            <button class="btn-sm" onclick="openNoteModal(${originalIdx})">📝 ${saved.note || saved.link ? 'Sửa ghi chú' : 'Ghi chú / Link'}</button>
+            ${onlineUrl ? `<button class="btn-sm btn-sm-green" onclick="openSubjectLink(${originalIdx})">🔗 Vào lớp</button>` : ''}
+          </div>
         </div>`;
       }).join('');
+    }
+
+    function renderTkbGrid(container, today) {
+      const days = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+      const fullDays = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'CN'];
+      const todayDayIdx = (new Date().getDay() + 6) % 7;
+
+      const colorMap = {};
+      let colorCounter = 0;
+      const cellMap = {}; // `${dayIdx}-${period}` => { item, span } or 'skip'
+      let maxPeriod = 12;
+
+      tkbData.forEach(item => {
+        const dIdx = Number(item.dayIndex) || 0;
+        const range = parsePeriodsRange(item.periodsRaw || item.periods);
+        if (!range) return;
+        if (range.end > maxPeriod) maxPeriod = Math.min(16, range.end);
+        const key = getSubjectNoteKey(item);
+        if (colorMap[key] === undefined) {
+          colorMap[key] = colorCounter++ % 5;
+        }
+        cellMap[`${dIdx}-${range.start}`] = {
+          item,
+          span: Math.max(1, range.end - range.start + 1),
+          color: colorMap[key],
+          idx: tkbData.indexOf(item)
+        };
+        for (let p = range.start + 1; p <= range.end; p++) {
+          cellMap[`${dIdx}-${p}`] = 'skip';
+        }
+      });
+
+      const showDays = tkbFilter === 'today' ? [todayDayIdx] : [0, 1, 2, 3, 4, 5, 6];
+      let html = '<div class="grid-wrap"><table class="tkb-grid"><thead><tr><th>Tiết</th>';
+      showDays.forEach(d => {
+        const cls = d === todayDayIdx ? 'is-today-col' : '';
+        html += `<th class="${cls}">${days[d]}</th>`;
+      });
+      html += '</tr></thead><tbody>';
+
+      for (let p = 1; p <= maxPeriod; p++) {
+        html += `<tr><td class="period-col">T${p}<br><span style="font-weight:400;opacity:0.8;">${PERIOD_START[p] || ''}</span></td>`;
+        showDays.forEach(d => {
+          const cell = cellMap[`${d}-${p}`];
+          if (cell === 'skip') return;
+          if (!cell) {
+            html += '<td></td>';
+            return;
+          }
+          const altClass = cell.color > 0 ? `alt-${cell.color}` : '';
+          const shortName = (cell.item.subject || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+          html += `<td rowspan="${cell.span}"><div class="grid-cell-card ${altClass}" onclick="openNoteModal(${cell.idx})"><b>${esc(shortName)}</b>${esc(cell.item.room || '')}</div></td>`;
+        });
+        html += '</tr>';
+      }
+      html += '</tbody></table></div>';
+      html += `<div class="meta" style="margin-top:8px; text-align:center;">Chạm vào ô môn học để thêm ghi chú hoặc link học online</div>`;
+      container.innerHTML = html;
+    }
+
+    function getExamCountdownInfo(item, today) {
+      const d = parseDateDDMMYYYY(item.date);
+      if (!d) return { diffDays: 9999, label: '', cls: '', isPast: false, isToday: false };
+      const diffDays = Math.round((d.getTime() - today.todayMidnight) / 86400000);
+      const stMin = timeToMinutes(item.start);
+      const enMin = timeToMinutes(item.end);
+
+      if (diffDays === 0) {
+        if (stMin >= 0 && enMin >= 0 && today.minutes > enMin) {
+          return { diffDays: 0, label: 'ĐÃ THI', cls: 'badge-past', isPast: true, isToday: true };
+        }
+        if (stMin >= 0 && enMin >= 0 && today.minutes >= stMin && today.minutes <= enMin) {
+          return { diffDays: 0, label: '● ĐANG THI', cls: 'badge-exam-today', isPast: false, isToday: true };
+        }
+        return { diffDays: 0, label: 'THI HÔM NAY', cls: 'badge-exam-today', isPast: false, isToday: true };
+      }
+      if (diffDays === 1) return { diffDays, label: 'NGÀY MAI', cls: 'badge-exam-today', isPast: false, isToday: false };
+      if (diffDays > 1 && diffDays <= 7) return { diffDays, label: `Còn ${diffDays} ngày`, cls: 'badge-soon', isPast: false, isToday: false };
+      if (diffDays > 7) return { diffDays, label: `Còn ${diffDays} ngày`, cls: 'badge-today', isPast: false, isToday: false };
+      return { diffDays, label: 'Đã thi', cls: 'badge-past', isPast: true, isToday: false };
     }
 
     function renderExam() {
       const el = document.getElementById('exam-list');
-      if (examData.length === 0) {
-        el.innerHTML = '<div class="card" style="text-align:center;color:#64748b;">Chưa có dữ liệu Lịch thi.</div>';
+      if (!examData || examData.length === 0) {
+        el.innerHTML = '<div class="card" style="text-align:center;color:var(--muted);">Chưa có dữ liệu Lịch thi.</div>';
         return;
       }
 
-      const { dateStr } = getTodayInfo();
-      const isTodayExam = (item) => (item.date || '').trim() === dateStr;
+      const today = getTodayInfo();
+      const decorated = examData.map((item, idx) => ({
+        item, idx, cd: getExamCountdownInfo(item, today)
+      }));
 
-      const sorted = [...examData].sort((a, b) => Number(isTodayExam(b)) - Number(isTodayExam(a)));
+      decorated.sort((a, b) => {
+        if (a.cd.isPast !== b.cd.isPast) return Number(a.cd.isPast) - Number(b.cd.isPast);
+        if (a.cd.diffDays !== b.cd.diffDays) return a.cd.isPast ? (b.cd.diffDays - a.cd.diffDays) : (a.cd.diffDays - b.cd.diffDays);
+        return timeToMinutes(a.item.start) - timeToMinutes(b.item.start);
+      });
 
-      el.innerHTML = sorted.map(item => {
-        const isToday = isTodayExam(item);
-        return `
-        <div class="card ${isToday ? 'today-exam' : ''}">
+      el.innerHTML = decorated.map(({ item, idx, cd }) => `
+        <div class="card ${cd.isToday && !cd.isPast ? 'today-exam' : ''} ${cd.isPast ? 'past-exam' : ''}">
           <div class="card-title">
-            <span>📘 ${item.subject}</span>
-            ${isToday ? '<span class="badge-today badge-exam-today">THI HÔM NAY</span>' : ''}
+            <span>📘 ${esc(item.subject)}</span>
+            ${cd.label ? `<span class="badge ${cd.cls}">${esc(cd.label)}</span>` : ''}
           </div>
-          <div class="meta">📅 Ngày thi: <b>${item.date}</b> | ⏰ ${item.start} - ${item.end}</div>
-          <div class="meta">📍 Phòng: ${item.room} | SBD: ${item.sbd} | ${item.type}</div>
-        </div>`;
-      }).join('');
+          <div class="meta">📅 Ngày thi: <b>${esc(item.date)}</b> | ⏰ ${esc(item.start)} - ${esc(item.end)}</div>
+          <div class="meta">📍 Phòng: ${esc(item.room)} | SBD: ${esc(item.sbd)} | ${esc(item.type)}</div>
+          <div class="card-actions">
+            <button class="btn-sm btn-sm-primary" onclick="addExamSingle(${idx})">+ Lịch</button>
+          </div>
+        </div>
+      `).join('');
     }
 
     function renderMarkSubTabs() {
       const keys = Object.keys(marksData);
       const list = keys.length > 0 ? keys : MARK_TABS;
+      if (!currentMarkTab || !list.includes(currentMarkTab)) {
+        currentMarkTab = list[list.length - 1] && keys.length > 0 ? list[list.length - 1] : list[0];
+      }
       document.getElementById('mark-sub-tabs').innerHTML = list.map((name, idx) => `
-        <div class="sub-tab ${idx === 0 ? 'active' : ''}" onclick="selectMarkTab('${name}', this)">${name}</div>
+        <div class="sub-tab ${name === currentMarkTab ? 'active' : ''}" onclick="selectMarkTab(${idx})">${esc(name)}</div>
       `).join('');
-      renderMarksTable(list[0]);
+      renderMarksTable(currentMarkTab);
+      renderCumulativeSummary();
     }
 
-    function selectMarkTab(tabName, el) {
-      document.querySelectorAll('.sub-tab').forEach(t => t.classList.remove('active'));
-      el.classList.add('active');
-      renderMarksTable(tabName);
+    function selectMarkTab(idx) {
+      const keys = Object.keys(marksData);
+      const list = keys.length > 0 ? keys : MARK_TABS;
+      currentMarkTab = list[idx] || list[0];
+      document.querySelectorAll('.sub-tab').forEach((t, i) => t.classList.toggle('active', i === idx));
+      renderMarksTable(currentMarkTab);
+    }
+
+    function evaluateMarkRow(r) {
+      const hasScore = r.rawScore10 !== undefined ? r.rawScore10 !== '' : (r.tk !== null && r.tk !== undefined && !(r.qt === '-' && Number(r.tk) === 0));
+      if (!hasScore) return 'pending';
+      if (typeof r.passed === 'boolean' && r.passed) return 'pass';
+      const letter = (r.qt || '').toUpperCase().trim();
+      const score = Number(r.tk);
+      if (letter === 'F' || (!isNaN(score) && score < 5)) return 'fail';
+      if (r.passed === false && (letter === '' || letter === '-')) return 'pending';
+      return 'pass';
     }
 
     function renderMarksTable(tabName) {
       const rows = marksData[tabName] || [];
       const tbody = document.getElementById('marks-tbody');
       if (rows.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" style="padding:20px;color:#64748b;">Chưa có dữ liệu điểm</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" style="padding:20px;color:var(--muted);">Chưa có dữ liệu điểm</td></tr>';
         document.getElementById('gpa-val').innerText = '--';
         document.getElementById('tc-dk').innerText = '0';
         document.getElementById('tc-dat').innerText = '0';
         return;
       }
-      let totalTC = 0, totalScore = 0;
+
+      let totalTC = 0, passedTC = 0, gradedTC = 0, totalScore10 = 0;
       tbody.innerHTML = rows.map(r => {
-        totalTC += r.tc; totalScore += r.tk * r.tc;
-        return `<tr><td>${r.name}</td><td>${r.tc}</td><td>${r.qt}</td><td>${r.thi}</td><td><strong>${r.tk}</strong></td></tr>`;
+        const status = evaluateMarkRow(r);
+        const tc = Number(r.tc) || 0;
+        totalTC += tc;
+        if (status === 'pass') passedTC += tc;
+        if (status !== 'pending' && r.tk !== null && !isNaN(Number(r.tk))) {
+          gradedTC += tc;
+          totalScore10 += Number(r.tk) * tc;
+        }
+        const displayScore = status === 'pending' ? '--' : esc(r.tk);
+        return `<tr class="mark-${status}">
+          <td>${esc(r.name)}</td>
+          <td>${tc}</td>
+          <td>${esc(r.qt)}</td>
+          <td>${esc(r.thi)}</td>
+          <td><strong>${displayScore}</strong></td>
+        </tr>`;
       }).join('');
-      document.getElementById('gpa-val').innerText = (totalTC ? (totalScore / totalTC).toFixed(2) : '--');
+
+      document.getElementById('gpa-val').innerText = gradedTC ? (totalScore10 / gradedTC).toFixed(2) : '--';
       document.getElementById('tc-dk').innerText = totalTC;
-      document.getElementById('tc-dat').innerText = totalTC;
+      document.getElementById('tc-dat').innerText = passedTC;
+    }
+
+    function renderCumulativeSummary() {
+      const card = document.getElementById('cumulative-card');
+      const text = document.getElementById('cumulative-text');
+      if (marksSummary && (marksSummary.totalCreditsAccumulated || marksSummary.totalGpa10 || marksSummary.totalGpa4)) {
+        card.style.display = 'block';
+        text.innerHTML = `TC tích lũy: <b>${esc(marksSummary.totalCreditsAccumulated ?? '--')}</b> • GPA Hệ 10: <b>${esc(marksSummary.totalGpa10 || '--')}</b> • GPA Hệ 4: <b>${esc(marksSummary.totalGpa4 || '--')}</b>`;
+      } else {
+        card.style.display = 'none';
+      }
+    }
+
+    function score10To4(s) {
+      if (s >= 8.5) return 4.0;
+      if (s >= 8.0) return 3.5;
+      if (s >= 7.0) return 3.0;
+      if (s >= 6.5) return 2.5;
+      if (s >= 5.5) return 2.0;
+      if (s >= 5.0) return 1.5;
+      if (s >= 4.0) return 1.0;
+      return 0.0;
+    }
+
+    function togglePredictor() {
+      const body = document.getElementById('predictor-body');
+      const btn = document.getElementById('btn-toggle-pred');
+      const open = body.style.display === 'none';
+      body.style.display = open ? 'block' : 'none';
+      btn.innerText = open ? 'Thu gọn' : 'Mở';
+      if (open && predCourses.length === 0) addPredRow();
+      else renderPredictor();
+    }
+
+    function addPredRow() {
+      predCourses.push({ name: '', tc: 3, score: 8.0 });
+      localStorage.setItem('ute_pred_courses', JSON.stringify(predCourses));
+      renderPredictor();
+    }
+
+    function updatePredRow(idx, field, value) {
+      if (!predCourses[idx]) return;
+      predCourses[idx][field] = field === 'name' ? value : (parseFloat(value) || 0);
+      localStorage.setItem('ute_pred_courses', JSON.stringify(predCourses));
+      renderPredictorResult();
+    }
+
+    function removePredRow(idx) {
+      predCourses.splice(idx, 1);
+      localStorage.setItem('ute_pred_courses', JSON.stringify(predCourses));
+      renderPredictor();
+    }
+
+    function renderPredictor() {
+      const wrap = document.getElementById('pred-rows');
+      wrap.innerHTML = predCourses.map((c, i) => `
+        <div class="pred-row">
+          <input class="input" placeholder="Tên môn" value="${esc(c.name)}" oninput="updatePredRow(${i}, 'name', this.value)" />
+          <input class="input" type="number" min="1" max="10" placeholder="TC" value="${esc(c.tc)}" oninput="updatePredRow(${i}, 'tc', this.value)" />
+          <input class="input" type="number" min="0" max="10" step="0.1" placeholder="Điểm" value="${esc(c.score)}" oninput="updatePredRow(${i}, 'score', this.value)" />
+          <button class="pred-del" onclick="removePredRow(${i})">×</button>
+        </div>
+      `).join('');
+      renderPredictorResult();
+    }
+
+    function renderPredictorResult() {
+      let baseTc = Number(marksSummary?.totalCreditsAccumulated) || 0;
+      let baseGpa10 = parseFloat(marksSummary?.totalGpa10) || 0;
+      let baseGpa4 = parseFloat(marksSummary?.totalGpa4) || 0;
+
+      if (!baseTc) {
+        let sum10 = 0, sum4 = 0;
+        Object.values(marksData).forEach(arr => {
+          (arr || []).forEach(r => {
+            const st = evaluateMarkRow(r);
+            if (st !== 'pending' && r.tk !== null && !isNaN(Number(r.tk))) {
+              const tc = Number(r.tc) || 0;
+              baseTc += tc;
+              sum10 += Number(r.tk) * tc;
+              const s4 = parseFloat(r.thi);
+              sum4 += (isNaN(s4) ? score10To4(Number(r.tk)) : s4) * tc;
+            }
+          });
+        });
+        if (baseTc > 0) {
+          baseGpa10 = sum10 / baseTc;
+          baseGpa4 = sum4 / baseTc;
+        }
+      }
+
+      let addTc = 0, add10 = 0, add4 = 0;
+      predCourses.forEach(c => {
+        const tc = Number(c.tc) || 0;
+        const sc = Math.max(0, Math.min(10, Number(c.score) || 0));
+        addTc += tc;
+        add10 += sc * tc;
+        add4 += score10To4(sc) * tc;
+      });
+
+      const finalTc = baseTc + addTc;
+      const gpa10 = finalTc ? ((baseGpa10 * baseTc + add10) / finalTc).toFixed(2) : '--';
+      const gpa4 = finalTc ? ((baseGpa4 * baseTc + add4) / finalTc).toFixed(2) : '--';
+      document.getElementById('pred-result').innerHTML = `
+        <div><div style="font-size:11px;color:var(--muted);">GPA dự kiến (Hệ 10)</div><div style="font-size:18px;font-weight:800;color:var(--primary-dark);">${gpa10}</div></div>
+        <div><div style="font-size:11px;color:var(--muted);">GPA dự kiến (Hệ 4)</div><div style="font-size:18px;font-weight:800;color:var(--primary-dark);">${gpa4}</div></div>
+      `;
     }
 
     function renderInfo() {
@@ -468,11 +1124,87 @@
       document.getElementById('me-mssv').innerText = infoData.mssv || '--';
       document.getElementById('me-class').innerText = infoData.className || '--';
       document.getElementById('me-year').innerText = infoData.academicYear || '--';
+      document.getElementById('me-last-sync').innerText = lastSyncedAt || 'Chưa đồng bộ';
+      if (window.AndroidBridge && window.AndroidBridge.getAppVersion) {
+        try {
+          document.getElementById('app-version').innerText = window.AndroidBridge.getAppVersion();
+        } catch (e) {}
+      }
+    }
+
+    function openNoteModal(idx) {
+      const item = tkbData[idx];
+      if (!item) return;
+      editingNoteKey = getSubjectNoteKey(item);
+      const saved = subjectNotes[editingNoteKey] || {};
+      document.getElementById('note-modal-title').innerText = item.subject || 'Ghi chú & Link';
+      document.getElementById('note-link').value = saved.link || extractUrlFromText(item.room) || '';
+      document.getElementById('note-text').value = saved.note || '';
+      document.getElementById('note-modal').classList.add('open');
+    }
+
+    function closeNoteModal() {
+      document.getElementById('note-modal').classList.remove('open');
+      editingNoteKey = '';
+    }
+
+    function saveSubjectNote() {
+      if (!editingNoteKey) return;
+      const link = document.getElementById('note-link').value.trim();
+      const note = document.getElementById('note-text').value.trim();
+      if (!link && !note) delete subjectNotes[editingNoteKey];
+      else subjectNotes[editingNoteKey] = { link, note };
+      localStorage.setItem('ute_subject_notes', JSON.stringify(subjectNotes));
+      closeNoteModal();
+      renderTKB();
+    }
+
+    function openSubjectLink(idx) {
+      const item = tkbData[idx];
+      if (!item) return;
+      const saved = subjectNotes[getSubjectNoteKey(item)] || {};
+      const url = saved.link || extractUrlFromText(item.room);
+      openExternal(url);
+    }
+
+    function openExternal(url) {
+      if (!url) return;
+      if (window.AndroidBridge && window.AndroidBridge.openExternalUrl) {
+        window.AndroidBridge.openExternalUrl(url);
+      } else {
+        window.open(url, '_blank');
+      }
     }
 
     function addSingleEvent(title, location, desc, dateStr, start, end) {
       if (window.AndroidBridge) window.AndroidBridge.addCalendarEvent(title, location, desc, dateStr, start, end);
-      else alert(`Đã thêm sự kiện: ${title} (${dateStr} ${start}-${end})`);
+      else alert(`Sẽ thêm sự kiện: ${title} (${dateStr} ${start}-${end})`);
+    }
+
+    function addTkbSingle(idx) {
+      const item = tkbData[idx];
+      if (!item) return;
+      addSingleEvent(
+        formatTkbCalendarTitle(item),
+        item.room || '',
+        `TKB - ${item.lecturer || ''} | ${item.periods || ''}`,
+        item.date,
+        item.start,
+        item.end
+      );
+    }
+
+    function addExamSingle(idx) {
+      const item = examData[idx];
+      if (!item) return;
+      addSingleEvent(
+        `THI: ${item.subject} (${item.date})`,
+        item.room || '',
+        `SBD: ${item.sbd || ''} | Hình thức: ${item.type || ''}`,
+        item.date,
+        item.start,
+        item.end
+      );
     }
 
     function syncAllTKB() {
@@ -492,7 +1224,7 @@
       if (window.AndroidBridge && window.AndroidBridge.syncTKBWeekBatch) {
         window.AndroidBridge.syncTKBWeekBatch(JSON.stringify(payload), getCurrentWeekKey());
       } else {
-        alert('Sẽ đồng bộ ' + payload.length + ' sự kiện.\nVí dụ tiêu đề: ' + payload[0].title);
+        alert('Sẽ đồng bộ ' + payload.length + ' sự kiện (nhắc trước 15 phút).\nVí dụ: ' + payload[0].title);
       }
     }
 
@@ -522,7 +1254,7 @@
       if (window.AndroidBridge && window.AndroidBridge.syncExamBatch) {
         window.AndroidBridge.syncExamBatch(JSON.stringify(payload));
       } else {
-        alert('Sẽ đồng bộ ' + payload.length + ' buổi thi.\nVí dụ tiêu đề: ' + payload[0].title);
+        alert('Sẽ đồng bộ ' + payload.length + ' buổi thi (nhắc trước 1 ngày & 1 giờ).\nVí dụ: ' + payload[0].title);
       }
     }
 
@@ -535,11 +1267,82 @@
       }
     }
 
+    function manualCheckUpdate() {
+      if (window.AndroidBridge && window.AndroidBridge.checkForUpdate) {
+        window.AndroidBridge.checkForUpdate(true);
+      } else {
+        alert('Chức năng kiểm tra cập nhật chỉ hoạt động trên app Android.');
+      }
+    }
+
+    function logoutAndClear() {
+      if (!confirm('Đăng xuất và xóa toàn bộ dữ liệu TKB, Lịch thi, Điểm & ghi chú đã lưu?')) return;
+      isLoggedIn = false;
+      sessionExpired = false;
+      tkbData = [];
+      examData = [];
+      marksData = {};
+      marksSummary = null;
+      infoData = {};
+      subjectNotes = {};
+      predCourses = [];
+      lastSyncedAt = '';
+      localStorage.clear();
+      if (window.AndroidBridge && window.AndroidBridge.logoutAndClearData) {
+        window.AndroidBridge.logoutAndClearData();
+      }
+      applyTheme('system');
+      updateAuthUI();
+      renderTKB();
+      renderExam();
+      renderMarkSubTabs();
+      renderPredictor();
+      renderInfo();
+    }
+
+    // Pull-to-refresh gesture
+    (function setupPullToRefresh() {
+      let startY = 0;
+      let pulling = false;
+      const indicator = document.getElementById('pull-indicator');
+
+      document.addEventListener('touchstart', (e) => {
+        if (window.scrollY === 0 && e.touches.length === 1) {
+          startY = e.touches[0].clientY;
+          pulling = true;
+        }
+      }, { passive: true });
+
+      document.addEventListener('touchmove', (e) => {
+        if (!pulling || !isLoggedIn) return;
+        const delta = e.touches[0].clientY - startY;
+        if (delta > 15 && window.scrollY === 0) {
+          const h = Math.min(44, delta * 0.45);
+          indicator.style.height = h + 'px';
+          indicator.innerText = delta > 90 ? '↑ Thả tay để đồng bộ' : '⬇ Kéo xuống để đồng bộ...';
+        }
+      }, { passive: true });
+
+      document.addEventListener('touchend', (e) => {
+        if (!pulling) return;
+        pulling = false;
+        const h = parseFloat(indicator.style.height) || 0;
+        indicator.style.height = '0px';
+        if (h >= 38 && isLoggedIn) {
+          triggerFullSync();
+        }
+      }, { passive: true });
+    })();
+
+    // Init
+    applyTheme(localStorage.getItem('ute_theme') || 'system');
     updateAuthUI();
     renderTKB();
     renderExam();
     renderMarkSubTabs();
+    renderPredictor();
     renderInfo();
+    pushWidgetData();
   </script>
 </body>
 </html>
