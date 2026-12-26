@@ -264,7 +264,7 @@ public class MainActivity extends AppCompatActivity {
                                             handleParsedData(nextJson);
                                         }
                                         nextSyncStep();
-                                    }), 2500));
+                                    }), 3500));
                 });
             }
         });

@@ -413,20 +413,21 @@
   function parseInfo() {
     const info = {};
 
-    // Cách 1: Quét theo bảng <tr><td>
+    // Cách 1: Quét theo bảng <tr><td> (tách riêng Khóa học và Niên khóa)
     document.querySelectorAll('table tr').forEach(tr => {
       const cells = tr.querySelectorAll('td, th');
       if (cells.length < 2) return;
       const k = cleanText(cells[0].textContent).toLowerCase();
       const v = cleanText(cells[1].textContent);
       if (!v) return;
+
       if (!info.mssv && (k.includes('mã sinh viên') || k.includes('mã sv') || k.includes('mssv'))) info.mssv = v;
       if (!info.name && (k.includes('họ và tên') || k.includes('họ tên'))) info.name = v;
-      if (!info.className && (k.includes('lớp sinh hoạt') || k === 'lớp' || k.includes('lớp học'))) info.className = v;
-      if (!info.academicYear && (k.includes('niên khóa') || k.includes('khóa học'))) info.academicYear = v;
+      if (!info.className && (k.includes('lớp sinh viên') || k.includes('lớp sinh hoạt') || k === 'lớp' || k.includes('lớp học'))) info.className = v;
+      if (!info.academicYear && k.includes('niên khóa')) info.academicYear = v;
     });
 
-    // Cách 2: Quét theo innerText (tách từng dòng) cho các giao diện không dùng table
+    // Cách 2: Quét theo innerText (chỉ bắt "niên khóa", KHÔNG bắt "khóa học")
     const lines = (document.body ? document.body.innerText : '')
       .split(/\r?\n/)
       .map(s => cleanText(s))
@@ -443,20 +444,21 @@
       }
       if (!info.name && (lower.includes('họ và tên') || lower.includes('họ tên'))) {
         const m = line.match(/[:\-]\s*(.+)$/);
-        info.name = m ? cleanText(m[1]) : nextLine;
+        info.name = cleanText(m ? m[1] : nextLine);
       }
-      if (!info.className && (lower.includes('lớp sinh hoạt') || lower === 'lớp' || lower.startsWith('lớp:') || lower.startsWith('lớp '))) {
+      if (!info.className && (lower.includes('lớp sinh viên') || lower.includes('lớp sinh hoạt') || lower === 'lớp')) {
         const m = line.match(/[:\-]\s*(.+)$/);
         const val = cleanText(m ? m[1] : nextLine);
-        if (val && !/^(sinh|hoạt|học|lớp)$/i.test(val) && val.length >= 3) {
-          info.className = val;
-        }
+        if (val && val.length >= 3) info.className = val;
       }
-      if (!info.academicYear && (lower.includes('niên khóa') || lower.includes('khóa học'))) {
-        const m = line.match(/[:\-]\s*(.+)$/);
-        const val = cleanText(m ? m[1] : nextLine);
-        if (val && /\d{4}/.test(val)) {
-          info.academicYear = val;
+      if (!info.academicYear && lower.includes('niên khóa')) {
+        const m = line.match(/(\d{2}\/\d{4}\s*-\s*\d{2}\/\d{4})/) || nextLine.match(/(\d{2}\/\d{4}\s*-\s*\d{2}\/\d{4})/);
+        if (m) {
+          info.academicYear = cleanText(m[1]);
+        } else {
+          const m2 = line.match(/[:\-]\s*(.+)$/);
+          const val = cleanText(m2 ? m2[1] : nextLine);
+          if (val && /\d{4}/.test(val)) info.academicYear = val;
         }
       }
     }
