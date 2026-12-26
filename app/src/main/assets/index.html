@@ -766,6 +766,49 @@
       border-left-color: var(--primary);
     }
 
+    /* Google Meet list items */
+    .meet-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      margin-bottom: 8px;
+    }
+
+    .meet-item-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .meet-item-label {
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--primary-dark);
+      margin-bottom: 2px;
+    }
+
+    .meet-item-url {
+      font-size: 11.5px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .meet-count-badge {
+      display: inline-block;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--success-soft);
+      color: var(--success-text);
+    }
+
     /* Bottom nav */
     .bottom-nav {
       position: fixed;
@@ -1133,7 +1176,7 @@
     <div id="lms-banner" class="status-banner" style="display:none;"></div>
     <div class="toolbar">
       <div class="chip-group">
-        <button class="chip active" id="lms-tab-courses" onclick="setLmsSubTab('courses')">📚 Khóa học</button>
+        <button class="chip active" id="lms-tab-courses" onclick="setLmsSubTab('courses')">📚 Môn học</button>
         <button class="chip" id="lms-tab-events" onclick="setLmsSubTab('events')">⏰ Sắp đến hạn</button>
       </div>
       <div class="chip-group">
@@ -1142,7 +1185,7 @@
       </div>
     </div>
     <div class="lms-search" id="lms-search-wrap">
-      <input class="input" id="lms-search-input" type="search" placeholder="🔍 Tìm kiếm khóa học / mã môn..."
+      <input class="input" id="lms-search-input" type="search" placeholder="🔍 Tìm kiếm môn học / mã môn..."
         oninput="renderLms()" />
     </div>
     <div id="lms-content"></div>
@@ -1172,8 +1215,6 @@
             <button class="theme-btn" id="theme-light" onclick="setTheme('light')">☀️ Sáng</button>
             <button class="theme-btn" id="theme-dark" onclick="setTheme('dark')">🌙 Tối</button>
           </div>
-          <button class="btn-outline" style="width:100%; margin-bottom:8px;" onclick="manualCheckUpdate()">🔄 Kiểm tra cập nhật</button>
-          <button class="btn btn-danger" onclick="logoutAndClear()">🚪 Đăng xuất &amp; xóa dữ liệu</button>
         </div>
 
         <div class="card">
@@ -1183,9 +1224,12 @@
           </div>
           <button class="btn-outline" style="width:100%; margin-bottom:8px;" onclick="openLogin()">🔑 Đăng nhập lại /
             Đổi tài khoản</button>
-          <button class="btn-outline" style="width:100%; margin-bottom:8px;" onclick="manualCheckUpdate()">🔄 Kiểm tra
-            cập nhật</button>
-          <button class="btn btn-danger" onclick="logoutAndClear()">🚪 Đăng xuất &amp; xóa dữ liệu</button>
+          <div style="display:flex; gap:8px;">
+            <button class="btn-outline" style="flex:1; padding:10px 6px; font-size:12.5px;"
+              onclick="manualCheckUpdate()">🔄 Kiểm tra cập nhật</button>
+            <button class="btn btn-danger" style="flex:1; padding:10px 6px; font-size:12.5px;"
+              onclick="logoutAndClear()">🚪 Đăng xuất &amp; xóa</button>
+          </div>
         </div>
       </div>
 
@@ -1228,7 +1272,7 @@
     </div>
   </div>
 
-  <!-- NOTE / ONLINE LINK MODAL -->
+  <!-- NOTE / ONLINE LINK MODAL (TKB) -->
   <div class="modal-backdrop" id="note-modal" onclick="if(event.target===this) closeNoteModal()">
     <div class="modal-sheet">
       <h3 id="note-modal-title">Ghi chú &amp; Link học online</h3>
@@ -1239,6 +1283,28 @@
       <div class="modal-actions">
         <button class="btn-outline" style="flex:1;" onclick="closeNoteModal()">Đóng</button>
         <button class="btn btn-success" style="flex:1;" onclick="saveSubjectNote()">Lưu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LMS MEET LINKS MODAL -->
+  <div class="modal-backdrop" id="lms-meet-modal" onclick="if(event.target===this) closeLmsMeetModal()">
+    <div class="modal-sheet">
+      <h3 id="lms-meet-title">Link học Google Meet</h3>
+      <div class="meta" id="lms-meet-sub" style="margin-bottom:8px;"></div>
+      <div id="lms-meet-list" style="margin-bottom:10px;"></div>
+
+      <div style="border-top:1px dashed var(--border); padding-top:10px;">
+        <div style="font-size:12.5px; font-weight:700; color:var(--primary-dark); margin-bottom:4px;">+ Thêm link học
+          mới</div>
+        <label class="field-label" for="lms-meet-label">Tên / Nhóm lớp (bắt buộc nếu có từ 2 link trở lên)</label>
+        <input class="input" id="lms-meet-label" type="text" placeholder="VD: 04TX, 01TX, Lý thuyết, Thực hành..." />
+        <label class="field-label" for="lms-meet-url">Link Google Meet</label>
+        <input class="input" id="lms-meet-url" type="url" placeholder="https://meet.google.com/..." />
+        <div class="modal-actions">
+          <button class="btn-outline" style="flex:1;" onclick="closeLmsMeetModal()">Đóng</button>
+          <button class="btn btn-success" style="flex:1;" onclick="addLmsMeetLink()">+ Lưu link</button>
+        </div>
       </div>
     </div>
   </div>
@@ -1268,6 +1334,7 @@
     let marksSummary = safeJsonParse(localStorage.getItem('ute_marks_summary'), null);
     let infoData = safeJsonParse(localStorage.getItem('ute_info'), {});
     let lmsData = safeJsonParse(localStorage.getItem('ute_lms'), { userName: '', courses: [], events: [] });
+    let lmsMeetLinks = safeJsonParse(localStorage.getItem('ute_lms_meet_links'), {});
     let lmsSubTab = localStorage.getItem('ute_lms_subtab') || 'courses';
     let subjectNotes = safeJsonParse(localStorage.getItem('ute_subject_notes'), {});
     let lastSyncedAt = localStorage.getItem('ute_last_sync') || '';
@@ -1276,6 +1343,9 @@
     let tkbFilter = localStorage.getItem('ute_tkb_filter') || 'all';
     let tkbView = localStorage.getItem('ute_tkb_view') || 'list';
     let editingNoteKey = '';
+    let activeLmsCourseKey = '';
+    let activeLmsCourseName = '';
+    let activeLmsCourseUrl = '';
 
     function safeJsonParse(raw, fallback) {
       try {
@@ -1884,6 +1954,11 @@
       `).join('');
     }
 
+    // ---- LMS & Google Meet links ----
+    function getLmsCourseKey(c) {
+      return (c.code || c.id || c.name || '').trim().toLowerCase();
+    }
+
     function setLmsSubTab(tab) {
       lmsSubTab = tab;
       localStorage.setItem('ute_lms_subtab', tab);
@@ -1917,6 +1992,77 @@
       }
     }
 
+    function openLmsMeetModal(courseKey, courseName, courseUrl) {
+      activeLmsCourseKey = courseKey;
+      activeLmsCourseName = courseName || 'Môn học LMS';
+      activeLmsCourseUrl = courseUrl || LMS_MY_URL;
+      document.getElementById('lms-meet-title').innerText = activeLmsCourseName;
+      document.getElementById('lms-meet-sub').innerHTML =
+        `<button class="btn-sm btn-sm-primary" onclick="openLmsWeb(${esc(JSON.stringify(activeLmsCourseUrl))}, ${esc(JSON.stringify(activeLmsCourseName))})">📖 Mở trang khóa học LMS</button>`;
+      document.getElementById('lms-meet-label').value = '';
+      document.getElementById('lms-meet-url').value = '';
+      renderLmsMeetList();
+      document.getElementById('lms-meet-modal').classList.add('open');
+    }
+
+    function closeLmsMeetModal() {
+      document.getElementById('lms-meet-modal').classList.remove('open');
+      activeLmsCourseKey = '';
+    }
+
+    function renderLmsMeetList() {
+      const wrap = document.getElementById('lms-meet-list');
+      const list = lmsMeetLinks[activeLmsCourseKey] || [];
+      if (list.length === 0) {
+        wrap.innerHTML = '<div class="meta" style="text-align:center;padding:8px 0;">Chưa có link Google Meet nào cho môn này.</div>';
+        return;
+      }
+      const needLabel = list.length >= 2;
+      wrap.innerHTML = list.map((item, idx) => `
+        <div class="meet-item">
+          <div class="meet-item-info">
+            <div class="meet-item-label">🎥 ${esc(item.label || (needLabel ? ('Link ' + (idx + 1)) : 'Link Google Meet'))}</div>
+            <div class="meet-item-url">${esc(item.url)}</div>
+          </div>
+          <button class="btn-sm btn-sm-green" onclick="openExternal(${esc(JSON.stringify(item.url))})">Vào</button>
+          <button class="pred-del" style="width:28px;height:28px;" onclick="deleteLmsMeetLink(${idx})">×</button>
+        </div>
+      `).join('');
+    }
+
+    function addLmsMeetLink() {
+      if (!activeLmsCourseKey) return;
+      const label = document.getElementById('lms-meet-label').value.trim();
+      const url = document.getElementById('lms-meet-url').value.trim();
+      if (!url) {
+        alert('Vui lòng nhập link Google Meet.');
+        return;
+      }
+      const current = lmsMeetLinks[activeLmsCourseKey] || [];
+      if (current.length >= 1 && !label) {
+        alert('Lớp có từ 2 link trở lên, vui lòng ghi chú tên link (VD: 04TX, 01TX...).');
+        return;
+      }
+      current.push({ label: label || 'Link Google Meet', url });
+      lmsMeetLinks[activeLmsCourseKey] = current;
+      localStorage.setItem('ute_lms_meet_links', JSON.stringify(lmsMeetLinks));
+      document.getElementById('lms-meet-label').value = '';
+      document.getElementById('lms-meet-url').value = '';
+      renderLmsMeetList();
+      renderLms();
+    }
+
+    function deleteLmsMeetLink(idx) {
+      if (!activeLmsCourseKey) return;
+      const current = lmsMeetLinks[activeLmsCourseKey] || [];
+      current.splice(idx, 1);
+      if (current.length === 0) delete lmsMeetLinks[activeLmsCourseKey];
+      else lmsMeetLinks[activeLmsCourseKey] = current;
+      localStorage.setItem('ute_lms_meet_links', JSON.stringify(lmsMeetLinks));
+      renderLmsMeetList();
+      renderLms();
+    }
+
     function renderLms() {
       const tabCourses = document.getElementById('lms-tab-courses');
       const tabEvents = document.getElementById('lms-tab-events');
@@ -1937,7 +2083,7 @@
       } else if (lmsData && lmsData.userName) {
         banner.style.display = 'block';
         banner.className = 'status-banner';
-        banner.innerHTML = `👤 <b>${esc(lmsData.userName)}</b> • ${(lmsData.courses || []).length} khóa học • ${(lmsData.events || []).length} deadline`;
+        banner.innerHTML = `👤 <b>${esc(lmsData.userName)}</b> • ${(lmsData.courses || []).length} môn học • Chạm vào môn để xem link Google Meet`;
       } else {
         banner.style.display = 'none';
       }
@@ -1954,7 +2100,7 @@
         if (courses.length === 0) {
           container.innerHTML = `
             <div class="card" style="text-align:center;color:var(--muted);">
-              ${q ? 'Không tìm thấy khóa học phù hợp.' : 'Chưa có dữ liệu khóa học LMS.'}
+              ${q ? 'Không tìm thấy môn học phù hợp.' : 'Chưa có dữ liệu môn học LMS.'}
               <div style="display:flex; gap:8px; justify-content:center; margin-top:10px; flex-wrap:wrap;">
                 <button class="btn-sm btn-sm-primary" onclick="triggerLmsRefresh()">↻ Tải lại LMS</button>
                 <button class="btn-sm" onclick="openLmsLoginPopup()">🔐 Đăng nhập LMS</button>
@@ -1964,27 +2110,31 @@
         }
 
         container.innerHTML = courses.map(c => {
+          const key = getLmsCourseKey(c);
+          const links = lmsMeetLinks[key] || [];
           const hasProg = typeof c.progress === 'number' && !isNaN(c.progress);
           const progHtml = hasProg ? `
             <div class="lms-progress-row"><span>Tiến độ</span><b>${c.progress}%</b></div>
             <div class="lms-progress-bg"><div class="lms-progress-fill" style="width:${c.progress}%"></div></div>
           ` : '';
           return `
-            <div class="lms-card">
-              ${c.code ? `<span class="lms-code-chip">${esc(c.code)}</span>` : ''}
+            <div class="lms-card" style="cursor:pointer;" onclick="openLmsMeetModal(${esc(JSON.stringify(key))}, ${esc(JSON.stringify(c.name || 'Môn học'))}, ${esc(JSON.stringify(c.url || LMS_MY_URL))})">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+                ${c.code ? `<span class="lms-code-chip" style="margin-bottom:0;">${esc(c.code)}</span>` : '<span></span>'}
+                ${links.length > 0 ? `<span class="meet-count-badge">🎥 ${links.length} link Meet</span>` : ''}
+              </div>
               <div class="card-title" style="margin-bottom:4px;"><span>${esc(c.name)}</span></div>
               ${c.category ? `<div class="meta">📁 ${esc(c.category)}</div>` : ''}
               ${progHtml}
-              <div class="card-actions">
-                <button class="btn-sm btn-sm-primary" onclick="openLmsWeb(${esc(JSON.stringify(c.url || LMS_MY_URL))}, ${esc(JSON.stringify(c.name || 'Khóa học'))})">📖 Vào khóa học</button>
-                ${c.gradesUrl ? `<button class="btn-sm" onclick="openLmsWeb(${esc(JSON.stringify(c.gradesUrl))}, 'Điểm LMS')">📊 Xem điểm</button>` : ''}
+              <div class="card-actions" onclick="event.stopPropagation()">
+                <button class="btn-sm btn-sm-green" onclick="openLmsMeetModal(${esc(JSON.stringify(key))}, ${esc(JSON.stringify(c.name || 'Môn học'))}, ${esc(JSON.stringify(c.url || LMS_MY_URL))})">🎥 Link Meet (${links.length})</button>
+                <button class="btn-sm btn-sm-primary" onclick="openLmsWeb(${esc(JSON.stringify(c.url || LMS_MY_URL))}, ${esc(JSON.stringify(c.name || 'Khóa học'))})">📖 Mở LMS</button>
               </div>
             </div>`;
         }).join('');
         return;
       }
 
-      // Events / Deadlines
       const events = lmsData.events || [];
       if (events.length === 0) {
         container.innerHTML = `
@@ -2355,6 +2505,7 @@
       marksSummary = null;
       infoData = {};
       lmsData = { userName: '', courses: [], events: [] };
+      lmsMeetLinks = {};
       subjectNotes = {};
       predCourses = [];
       lastSyncedAt = '';
