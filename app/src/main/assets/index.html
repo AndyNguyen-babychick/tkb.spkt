@@ -2151,8 +2151,10 @@
                 </div>
               `).join('')}
             </div>
-          ` : `<div class="meta" style="margin-top:6px;">Chưa tìm thấy link Google Meet cho môn này.</div>`;
-
+` : `<div class="meta" style="margin-top:6px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                <span>Chưa tìm thấy link Google Meet.</span>
+                <button class="btn-sm btn-sm-primary" onclick="event.stopPropagation(); openLmsMeetModal(${esc(JSON.stringify(key))}, ${esc(JSON.stringify(c.name || 'Môn học'))})">+ Thêm link Meet</button>
+              </div>`;
           return `
             <div class="lms-card" style="cursor:pointer;" onclick="openLmsMeetModal(${esc(JSON.stringify(key))}, ${esc(JSON.stringify(c.name || 'Môn học'))})">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">

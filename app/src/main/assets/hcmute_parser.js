@@ -215,40 +215,151 @@
     };
   }
 
+  function getHeaderMap(table) {
+    const map = {};
+    const ths = table.querySelectorAll('thead th, tr:first-child th, tr:first-child td');
+    ths.forEach((th, idx) => {
+      const t = cleanText(th.textContent).toLowerCase();
+      map[t] = idx;
+    });
+    return map;
+  }
+
+  function findColIndex(headerMap, keywords) {
+    for (const [label, idx] of Object.entries(headerMap)) {
+      if (keywords.some(k => label.includes(k))) return idx;
+    }
+    return -1;
+  }
+
   function parseSchedules() {
     const items = [];
-    const weekRangeEl = document.querySelector('.week-range, .current-week, h3, h4');
-    const weekRange = weekRangeEl ? cleanText(weekRangeEl.textContent) : '';
-    document.querySelectorAll('table tbody tr').forEach(tr => {
-      const tds = tr.querySelectorAll('td');
-      if (tds.length < 4) return;
-      const subject = cleanText(tds[1].textContent);
-      if (!subject) return;
-      items.push({
-        code: cleanText(tds[0].textContent),
-        subject,
-        periods: cleanText(tds[2].textContent),
-        room: cleanText(tds[3].textContent),
-        lecturer: tds[4] ? cleanText(tds[4].textContent) : '',
-        dayIndex: 0,
-        weekRange
-      });
+    let weekRange = '';
+    const allText = document.body ? document.body.innerText : '';
+    const wkMatch = allText.match(/(\d{1,2}\/\d{1,2}\/\d{4})\s*(?:-|đến|to)\s*(\d{1,2}\/\d{1,2}\/\d{4})/i);
+    if (wkMatch) weekRange = `${wkMatch[1]} - ${wkMatch[2]}`;
+
+    const dayKeywords = ['thứ 2', 'thứ 3', 'thứ 4', 'thứ 5', 'thứ 6', 'thứ 7', 'chủ nhật'];
+
+    document.querySelectorAll('table').forEach(table => {
+      const hMap = getHeaderMap(table);
+      const colCode = findColIndex(hMap, ['mã mh', 'mã học phần', 'mã môn']);
+      const colName = findColIndex(hMap, ['tên mh', 'tên học phần', 'tên môn', 'môn học']);
+      const colRoom = findColIndex(hMap, ['phòng']);
+      const colPeriod = findColIndex(hMap, ['tiết']);
+      const colLecturer = findColIndex(hMap, ['giảng viên', 'gv']);
+      const colDay = findColIndex(hMap, ['thứ']);
+
+      // Case A: Standard list table
+      if (colName !== -1 && (colPeriod !== -1 || colRoom !== -1)) {
+        table.querySelectorAll('tbody tr').forEach(tr => {
+          const tds = tr.querySelectorAll('td');
+          if (tds.length < 3) return;
+          const subject = cleanText(tds[colName]?.textContent);
+          if (!subject) return;
+          let dayIndex = 0;
+          if (colDay !== -1 && tds[colDay]) {
+            const dText = cleanText(tds[colDay].textContent).toLowerCase();
+            if (dText.includes('cn') || dText.includes('chủ nhật')) dayIndex = 6;
+            else {
+              const dm = dText.match(/(\d)/);
+              if (dm) dayIndex = Math.max(0, Math.min(6, parseInt(dm[1], 10) - 2));
+            }
+          }
+          items.push({
+            code: colCode !== -1 ? cleanText(tds[colCode]?.textContent) : '',
+            subject,
+            periods: colPeriod !== -1 ? cleanText(tds[colPeriod]?.textContent) : '',
+            room: colRoom !== -1 ? cleanText(tds[colRoom]?.textContent) : 'Online',
+            lecturer: colLecturer !== -1 ? cleanText(tds[colLecturer]?.textContent) : '',
+            dayIndex,
+            weekRange
+          });
+        });
+      } else {
+        // Case B: Grid timetable (columns = Thứ 2..CN)
+        const headers = Array.from(table.querySelectorAll('thead th, tr:first-child th')).map(th => cleanText(th.textContent).toLowerCase());
+        const hasDays = headers.some(h => dayKeywords.some(k => h.includes(k)));
+        if (!hasDays) return;
+
+        table.querySelectorAll('tbody tr').forEach(tr => {
+          const tds = tr.querySelectorAll('td');
+          tds.forEach((td, cIdx) => {
+            const hText = headers[cIdx] || '';
+            let dayIndex = -1;
+            for (let d = 0; d < dayKeywords.length; d++) {
+              if (hText.includes(dayKeywords[d]) || (d === 6 && hText === 'cn')) {
+                dayIndex = d;
+                break;
+              }
+            }
+            if (dayIndex === -1) return;
+            const txt = cleanText(td.textContent);
+            if (!txt || txt.length < 3) return;
+            const pMatch = txt.match(/tiết\s*:?\s*(\d+(?:\s*->\s*\d+|\s*-\s*\d+)?)/i);
+            const rMatch = txt.match(/phòng\s*:?\s*([^\s,;|]+)/i);
+            const gvMatch = txt.match(/(?:gv|giảng viên)\s*:?\s*([^,|;]+)/i);
+            const subjectLine = cleanText((td.querySelector('b, strong, .subject') || {}).textContent) || txt.split(/tiết|phòng/i)[0].trim();
+            if (!subjectLine) return;
+            items.push({
+              code: '',
+              subject: subjectLine,
+              periods: pMatch ? pMatch[1].replace(/\s*-\s*/, ' -> ') : '',
+              room: rMatch ? rMatch[1] : 'Online',
+              lecturer: gvMatch ? cleanText(gvMatch[1]) : '',
+              dayIndex,
+              weekRange
+            });
+          });
+        });
+      }
     });
+
     return { type: 'schedules', data: { weekRange, items } };
   }
 
   function parseExams() {
     const exams = [];
-    document.querySelectorAll('table tbody tr').forEach(tr => {
-      const tds = tr.querySelectorAll('td');
-      if (tds.length < 4) return;
-      exams.push({
-        subject: cleanText(tds[1].textContent),
-        date: cleanText(tds[2].textContent),
-        time: cleanText(tds[3].textContent),
-        room: tds[4] ? cleanText(tds[4].textContent) : '',
-        sbd: tds[5] ? cleanText(tds[5].textContent) : '',
-        format: tds[6] ? cleanText(tds[6].textContent) : ''
+    document.querySelectorAll('table').forEach(table => {
+      const hMap = getHeaderMap(table);
+      const colName = findColIndex(hMap, ['tên mh', 'tên học phần', 'tên môn', 'môn học']);
+      const colDate = findColIndex(hMap, ['ngày thi', 'ngày']);
+      const colTime = findColIndex(hMap, ['giờ thi', 'giờ', 'ca thi']);
+      const colRoom = findColIndex(hMap, ['phòng thi', 'phòng']);
+      const colSbd = findColIndex(hMap, ['sbd', 'số báo danh']);
+      const colFormat = findColIndex(hMap, ['hình thức', 'ghi chú']);
+
+      if (colDate === -1 && colTime === -1) return;
+
+      table.querySelectorAll('tbody tr').forEach(tr => {
+        const tds = tr.querySelectorAll('td');
+        if (tds.length < 4) return;
+        const rowText = cleanText(tr.textContent);
+
+        let date = colDate !== -1 ? cleanText(tds[colDate]?.textContent) : '';
+        if (!date || !/\d{1,2}\/\d{1,2}\/\d{4}/.test(date)) {
+          const dm = rowText.match(/\d{1,2}\/\d{1,2}\/\d{4}/);
+          if (dm) date = dm[0];
+        }
+
+        let time = colTime !== -1 ? cleanText(tds[colTime]?.textContent) : '';
+        if (!time || !/\d{1,2}[g:]\d{2}/i.test(time)) {
+          const tm = rowText.match(/\d{1,2}[g:]\d{2}/i);
+          if (tm) time = tm[0];
+        }
+
+        let subject = colName !== -1 ? cleanText(tds[colName]?.textContent) : cleanText(tds[0]?.textContent);
+        if (!subject || /^\d+$/.test(subject)) {
+          subject = cleanText(tds[0]?.textContent);
+        }
+
+        const room = colRoom !== -1 ? cleanText(tds[colRoom]?.textContent) : '';
+        const sbd = colSbd !== -1 ? cleanText(tds[colSbd]?.textContent) : '';
+        const format = colFormat !== -1 ? cleanText(tds[colFormat]?.textContent) : '';
+
+        if (date || subject) {
+          exams.push({ subject, date, time, room, sbd, format });
+        }
       });
     });
     return { type: 'exams', data: exams };
@@ -256,19 +367,39 @@
 
   function parseMarks() {
     const subjects = [];
-    document.querySelectorAll('table tbody tr').forEach(tr => {
-      const tds = tr.querySelectorAll('td');
-      if (tds.length < 5) return;
-      subjects.push({
-        term: 'HK01',
-        year: '2026-2027',
-        code: cleanText(tds[0].textContent),
-        name: cleanText(tds[1].textContent),
-        credits: parseFloat(cleanText(tds[2].textContent)) || 0,
-        score10: cleanText(tds[3].textContent),
-        score4: cleanText(tds[4].textContent),
-        letter: tds[5] ? cleanText(tds[5].textContent) : '',
-        passed: true
+    document.querySelectorAll('table').forEach(table => {
+      const hMap = getHeaderMap(table);
+      const colCode = findColIndex(hMap, ['mã mh', 'mã học phần', 'mã môn']);
+      const colName = findColIndex(hMap, ['tên mh', 'tên học phần', 'tên môn', 'môn học']);
+      const colTc = findColIndex(hMap, ['tc', 'tín chỉ', 'số tc']);
+      const col10 = findColIndex(hMap, ['điểm 10', 'hệ 10', 'tk 10', 'điểm tk']);
+      const col4 = findColIndex(hMap, ['điểm 4', 'hệ 4', 'tk 4']);
+      const colLetter = findColIndex(hMap, ['điểm chữ', 'hệ chữ', 'chữ']);
+
+      if (colName === -1 || colTc === -1) return;
+
+      table.querySelectorAll('tbody tr').forEach(tr => {
+        const tds = tr.querySelectorAll('td');
+        if (tds.length < 4) return;
+        const name = cleanText(tds[colName]?.textContent);
+        if (!name) return;
+        const score10 = col10 !== -1 ? cleanText(tds[col10]?.textContent) : '';
+        const score4 = col4 !== -1 ? cleanText(tds[col4]?.textContent) : '';
+        const letter = colLetter !== -1 ? cleanText(tds[colLetter]?.textContent) : '';
+        const num10 = parseFloat(score10);
+        const passed = letter !== 'F' && (isNaN(num10) ? false : num10 >= 5.0);
+
+        subjects.push({
+          term: 'HK01',
+          year: '2026-2027',
+          code: colCode !== -1 ? cleanText(tds[colCode]?.textContent) : '',
+          name,
+          credits: parseFloat(cleanText(tds[colTc]?.textContent)) || 0,
+          score10,
+          score4,
+          letter,
+          passed
+        });
       });
     });
     return { type: 'marks', data: { subjects, summary: null } };
@@ -277,8 +408,14 @@
   function parseInfo() {
     const info = {};
     const bodyText = document.body ? document.body.innerText : '';
-    const mssvMatch = bodyText.match(/MSSV\s*[:\-]?\s*(\d{6,12})/i);
+    const mssvMatch = bodyText.match(/(?:MSSV|Mã sinh viên|Mã SV)\s*[:\-]?\s*(\d{6,12})/i);
     if (mssvMatch) info.mssv = mssvMatch[1];
+    const nameMatch = bodyText.match(/(?:Họ và tên|Họ tên|Tên SV)\s*[:\-]?\s*([^\n\r]+)/i);
+    if (nameMatch) info.name = cleanText(nameMatch[1]);
+    const classMatch = bodyText.match(/(?:Lớp sinh hoạt|Lớp)\s*[:\-]?\s*([A-Z0-9_\-]+)/i);
+    if (classMatch) info.className = cleanText(classMatch[1]);
+    const yearMatch = bodyText.match(/(?:Niên khóa|Khóa học)\s*[:\-]?\s*([^\n\r]+)/i);
+    if (yearMatch) info.academicYear = cleanText(yearMatch[1]);
     return { type: 'info', data: info };
   }
 
