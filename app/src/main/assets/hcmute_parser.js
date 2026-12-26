@@ -1,430 +1,308 @@
 /**
- * HCMUTE Online Portal DOM Parser (2026-2027)
- * Tự động bóc tách dữ liệu từ:
- *  - /student/schedules (Thời khóa biểu)
- *  - /student/exam      (Lịch thi)
- *  - /student/marks     (Kết quả học tập)
+ * HCMUTE Student Portal & LMS Parser
+ * Extracts schedules, exams, marks, info, LMS courses/events AND auto-scans Google Meet links inside each LMS course.
  */
-const HcmuteParser = {
-  /**
-   * 1. Bóc tách Thời khóa biểu (https://online.hcmute.edu.vn/student/schedules)
-   */
-  parseSchedules(doc = document) {
-    const table = doc.querySelector('#psc-table-head');
-    if (!table) return { weekRange: '', items: [] };
+(function () {
+  const MEET_REGEX = /https:\/\/meet\.google\.com\/[a-z]{3}-[a-z]{4}-[a-z]{3}/gi;
 
-    // Lấy tuần đang chọn (VD: "14/12/2026-20/12/2026")
-    const selectEl = doc.querySelector('.MuiSelect-select');
-    const weekRange = selectEl ? selectEl.textContent.trim() : '';
+  function cleanText(s) {
+    return (s || '').replace(/\s+/g, ' ').trim();
+  }
 
-    const items = [];
-    const rows = table.querySelectorAll('tbody tr');
-    rows.forEach((tr, dayIdx) => {
-      const blocks = tr.querySelectorAll('.DetailSchedule');
-      blocks.forEach((block) => {
-        const text = block.innerText || block.textContent || '';
-        const getField = (label) => {
-          const m = text.match(new RegExp(`${label}:\\s*([^\\n]+)`, 'i'));
-          return m ? m[1].trim() : '';
-        };
-        const monRaw = getField('Môn');
-        const codeMatch = monRaw.match(/\(([^)]+)\)/);
-        items.push({
-          dayIndex: dayIdx, // 0 = Thứ 2 ... 6 = Chủ nhật
-          subject: monRaw.replace(/\([^)]+\)/, '').trim(),
-          code: codeMatch ? codeMatch[1].trim() : '',
-          periods: getField('Tiết'),
-          room: getField('Phòng'),
-          lecturer: getField('GV'),
-          weekRange
+  function extractMeetLinksFromHtml(html) {
+    const found = [];
+    const seen = new Set();
+    if (!html) return found;
+
+    let doc;
+    try {
+      doc = new DOMParser().parseFromString(html, 'text/html');
+    } catch (e) {
+      doc = null;
+    }
+
+    if (doc) {
+      // 1. Scan <a> tags with meet.google.com href
+      doc.querySelectorAll('a[href*="meet.google.com/"]').forEach(a => {
+        const href = (a.getAttribute('href') || '').trim();
+        const matches = href.match(MEET_REGEX);
+        if (!matches) return;
+        matches.forEach(rawUrl => {
+          const url = rawUrl.toLowerCase();
+          if (seen.has(url)) return;
+          seen.add(url);
+          let label = cleanText(a.textContent);
+          if (!label || label.includes('meet.google.com')) {
+            const parent = a.closest('li, p, div.activity-item, div.activityname, td, tr');
+            if (parent) label = cleanText(parent.textContent).replace(rawUrl, '').trim();
+          }
+          // Prefer short class/group label if found (e.g. 04TX, 01TX, Nhóm 1)
+          const codeMatch = label.match(/\b(\d{1,2}\s*TX|nh[oó]m\s*\d+|l[oớ]p\s*\w+)\b/i);
+          if (codeMatch) label = codeMatch[1].toUpperCase();
+          else if (label.length > 48) label = label.slice(0, 48) + '…';
+          found.push({ label: label || '', url });
         });
       });
-    });
-
-    return { weekRange, items };
-  },
-
-  /**
-   * 2. Bóc tách Lịch thi (https://online.hcmute.edu.vn/student/exam)
-   */
-  parseExams(doc = document) {
-    const container = doc.querySelector('#ExamDetailToYearAndTerm');
-    if (!container) return [];
-
-    // Ưu tiên bảng đầu tiên ("Lịch chưa thi") nếu có, tránh trùng với bảng "Tất cả"
-    const tables = container.querySelectorAll('.psc-table table');
-    const targetTable = tables[0];
-    if (!targetTable) return [];
-
-    const exams = [];
-    const rows = targetTable.querySelectorAll('tbody tr');
-    rows.forEach((tr) => {
-      const tds = tr.querySelectorAll('td');
-      if (tds.length < 11) return;
-      const clean = (i) => (tds[i]?.textContent || '').trim();
-      const timeRaw = clean(5); // VD: "07g30"
-      const timeNormalized = timeRaw.replace('g', ':'); // -> "07:30"
-
-      exams.push({
-        subject: clean(0),
-        credits: parseInt(clean(1), 10) || 0,
-        sbd: clean(2),
-        attempt: clean(3),
-        date: clean(4),          // DD/MM/YYYY
-        time: timeNormalized,    // HH:mm
-        timeRaw,                 // HHghh
-        room: clean(6),
-        location: clean(7),
-        format: clean(8),
-        examType: clean(9),
-        note: clean(10),
-        isUpcoming: tr.classList.contains('psc_ExamSapToi')
-      });
-    });
-
-    return exams;
-  },
-
-  /**
-   * 3. Bóc tách Kết quả học tập (https://online.hcmute.edu.vn/student/marks)
-   */
-  parseMarks(doc = document) {
-    const container = doc.querySelector('#MarkDetail');
-    if (!container) return { subjects: [], summary: {} };
-
-    const subjects = [];
-    const summary = {
-      semesterCreditsPassed: null,
-      semesterGpa10: '',
-      semesterGpa4: '',
-      totalCreditsAccumulated: null,
-      totalGpa10: '',
-      totalGpa4: ''
-    };
-
-    let currentYear = '';
-    let currentTerm = '';
-
-    const rows = container.querySelectorAll('table tbody tr');
-    rows.forEach((tr) => {
-      const tds = tr.querySelectorAll('td');
-
-      // Dòng tiêu đề nhóm (Điểm chuyển/Miễn, Năm học, Học kỳ)
-      if (tds.length === 1 && tds[0].hasAttribute('colspan')) {
-        const txt = (tds[0].textContent || '').trim();
-        if (!txt) return;
-        if (txt.includes('Điểm chuyển/Miễn')) {
-          currentYear = 'Miễn/Chuyển';
-          currentTerm = 'R';
-        } else if (txt.includes('Năm học:')) {
-          currentYear = txt.replace('Năm học:', '').trim();
-        } else if (txt.includes('Học kỳ:')) {
-          currentTerm = txt.replace('Học kỳ:', '').trim();
-        }
-        return;
-      }
-
-      // Dòng tổng kết (2 ô colspan=3 và colspan=7)
-      if (tds.length === 2 && tds[0].getAttribute('colspan') === '3') {
-        const left = tds[0].textContent || '';
-        const right = tds[1].textContent || '';
-        const extract = (str, re) => {
-          const m = str.match(re);
-          return m ? m[1].trim() : '';
-        };
-        summary.semesterCreditsPassed = parseInt(extract(left, /Số tín chỉ đạt học kỳ:\s*(\d+)/i), 10) || 0;
-        summary.semesterGpa10 = extract(left, /Điểm TB học kỳ\(Hệ 10\):\s*([^\n]+)/i);
-        summary.semesterGpa4 = extract(left, /Điểm TB học kỳ\(Hệ 4\):\s*([^\n]+)/i);
-        summary.totalCreditsAccumulated = parseInt(extract(right, /Tổng số tín chỉ tích luỹ:\s*(\d+)/i), 10) || 0;
-        summary.totalGpa10 = extract(right, /Điểm TB tích luỹ\(Hệ 10\):\s*([^\n]+)/i);
-        summary.totalGpa4 = extract(right, /Điểm TB tích luỹ\(Hệ 4\):\s*([^\n]+)/i);
-        return;
-      }
-
-      // Dòng môn học chuẩn (10 cột)
-      if (tds.length === 10) {
-        const clean = (i) => (tds[i]?.textContent || '').replace(/\*/g, '').trim();
-        const hasPassIcon = !!tds[7].querySelector('[data-testid="CheckCircleIcon"]');
-        subjects.push({
-          stt: parseInt(clean(0), 10) || 0,
-          code: clean(1),
-          name: clean(2),
-          credits: parseInt(clean(3), 10) || 0,
-          score10: clean(4),
-          score4: clean(5),
-          letter: clean(6),
-          passed: hasPassIcon,
-          note: clean(8),
-          year: currentYear,
-          term: currentTerm
-        });
-      }
-    });
-
-    return { subjects, summary };
-  },
-
-  /**
-   * 4. Tự động nhận diện trang hiện tại và trả JSON cho Android WebView bridge
-   */
-  parseCurrentPage() {
-    const host = (window.location.hostname || '').toLowerCase();
-    const path = window.location.pathname || '';
-    if (host.includes('lms.hcmute.edu.vn')) {
-      if (path.includes('/login')) {
-        return { type: 'lms_login_required', data: null };
-      }
-      return { type: 'lms', data: this.parseLmsMy() };
     }
-    if (path.includes('/login')) {
-      return { type: 'login_required', data: null };
-    }
-    if (path.includes('/info')) {
-      return { type: 'info', data: this.parseInfo() };
-    }
-    if (path.includes('/schedules')) {
-      return { type: 'schedules', data: this.parseSchedules() };
-    }
-    if (path.includes('/exam')) {
-      return { type: 'exams', data: this.parseExams() };
-    }
-    if (path.includes('/marks')) {
-      return { type: 'marks', data: this.parseMarks() };
-    }
-    return { type: 'unknown', data: null };
-  },
 
-  /**
-   * 5. Bóc tách thông tin sinh viên (/student/info)
-   */
-  parseInfo() {
-    const result = { name: '', mssv: '', className: '', academicYear: '' };
-    const rows = document.querySelectorAll('table tr');
-    rows.forEach(tr => {
-      const cells = tr.querySelectorAll('td');
-      if (cells.length >= 2) {
-        const label = (cells[0].innerText || '').trim().toLowerCase();
-        const val = (cells[1].innerText || '').trim();
-        if (label === 'họ tên') result.name = val;
-        else if (label === 'mã sinh viên') result.mssv = val;
-        else if (label === 'lớp sinh viên') result.className = val;
-        else if (label === 'niên khóa') result.academicYear = val;
-      }
-    });
-    return result;
-  },
+    // 2. Fallback regex scan across raw HTML (catches plain-text links)
+    let m;
+    MEET_REGEX.lastIndex = 0;
+    while ((m = MEET_REGEX.exec(html)) !== null) {
+      const url = m[0].toLowerCase();
+      if (seen.has(url)) continue;
+      seen.add(url);
+      const start = Math.max(0, m.index - 80);
+      const end = Math.min(html.length, m.index + m[0].length + 40);
+      const snippet = cleanText(html.slice(start, end).replace(/<[^>]+>/g, ' ').replace(m[0], ''));
+      const codeMatch = snippet.match(/\b(\d{1,2}\s*TX|nh[oó]m\s*\d+|l[oớ]p\s*\w+)\b/i);
+      found.push({ label: codeMatch ? codeMatch[1].toUpperCase() : '', url });
+    }
 
-  /**
-   * 6. Bóc tách DOM trang Moodle Dashboard (https://lms.hcmute.edu.vn/my/)
-   */
-  parseLmsMy(doc = document) {
-    const cleanText = (el) => {
-      if (!el) return '';
-      const clone = el.cloneNode(true);
-      clone.querySelectorAll('.sr-only, .visually-hidden, .accesshide').forEach(n => n.remove());
-      return (clone.textContent || '').replace(/\s+/g, ' ').trim();
-    };
+    return found;
+  }
 
-    const userEl = doc.querySelector('.usertext, .usermenu .userbutton span.mr-1, [data-userid] .userinitials');
-    const userName = userEl ? cleanText(userEl) : '';
+  function parseLmsMyFromDoc(doc) {
+    const userName = cleanText(
+      (doc.querySelector('.usertext, .usermenu .userbutton, [data-region="user-menu"] .usertext') || {}).textContent
+    );
 
-    const courseMap = new Map();
-    const cardSelectors = [
-      '.dashboard-card',
-      '.course-listitem',
-      '.coursebox',
-      '[data-region="course-content"] .card'
-    ];
-    const cards = doc.querySelectorAll(cardSelectors.join(','));
+    const courses = [];
+    const seenCourse = new Set();
 
-    cards.forEach(card => {
-      const linkEl = card.querySelector('a[href*="/course/view.php?id="]');
-      if (!linkEl) return;
-      const href = linkEl.getAttribute('href') || '';
+    // Moodle dashboard / course overview cards
+    doc.querySelectorAll('a[href*="/course/view.php?id="]').forEach(a => {
+      const href = a.getAttribute('href') || '';
       const idMatch = href.match(/[?&]id=(\d+)/);
       if (!idMatch) return;
       const id = idMatch[1];
-      if (courseMap.has(id)) return;
+      if (seenCourse.has(id)) return;
+      seenCourse.add(id);
 
-      const nameEl = card.querySelector('.coursename, [data-region="course-name"], .multiline, h3, h4, h5');
-      let name = cleanText(nameEl) || cleanText(linkEl);
-      name = name.replace(/^Course name\s*/i, '').replace(/^Tên khóa học\s*/i, '').trim();
-      if (!name) return;
+      const url = href.startsWith('http') ? href : ('https://lms.hcmute.edu.vn' + href);
+      const card = a.closest('.course-info-container, .dashboard-card, .coursebox, li, .card') || a.parentElement;
+      const nameEl = card ? card.querySelector('.coursename, .multiline, h4, h3') : null;
+      let name = cleanText((nameEl ? nameEl.textContent : a.textContent).replace(/^Tên khóa học\s*/i, ''));
+      if (!name) name = cleanText(a.textContent);
 
-      const catEl = card.querySelector('.categoryname, .text-muted.muted, [data-region="course-category"]');
-      const category = cleanText(catEl);
+      // Extract course code if present in name e.g. MATH132401_04TX
+      const codeMatch = name.match(/([A-Z]{2,6}\d{4,6}[A-Z0-9_]*)/);
+      const code = codeMatch ? codeMatch[1] : '';
+
+      const catEl = card ? card.querySelector('.text-muted, .categoryname') : null;
+      const category = catEl ? cleanText(catEl.textContent) : '';
 
       let progress = null;
-      const barEl = card.querySelector('.progress-bar, [aria-valuenow]');
-      if (barEl && barEl.getAttribute('aria-valuenow') !== null) {
-        const val = parseFloat(barEl.getAttribute('aria-valuenow'));
-        if (!isNaN(val)) progress = Math.max(0, Math.min(100, Math.round(val)));
-      } else {
-        const pctMatch = (card.textContent || '').match(/(\d{1,3})\s*%/);
-        if (pctMatch) progress = Math.max(0, Math.min(100, parseInt(pctMatch[1], 10)));
+      const progEl = card ? card.querySelector('.progress-text strong, [aria-valuenow]') : null;
+      if (progEl) {
+        const val = progEl.getAttribute('aria-valuenow') || (progEl.textContent || '').replace(/[^\d]/g, '');
+        if (val !== '') progress = parseInt(val, 10);
       }
 
-      let code = '';
-      const codeMatch = name.match(/\[([^\]]+)\]/);
-      if (codeMatch) {
-        code = codeMatch[1].trim();
-      } else {
-        const shortMatch = name.match(/\b([A-Z]{2,6}\d{4,7}[A-Z0-9_]*)\b/);
-        if (shortMatch) code = shortMatch[1].trim();
-      }
-
-      courseMap.set(id, {
+      courses.push({
         id,
-        name,
         code,
+        name,
         category,
-        progress,
-        url: `https://lms.hcmute.edu.vn/course/view.php?id=${id}`,
-        gradesUrl: `https://lms.hcmute.edu.vn/grade/report/user/index.php?id=${id}`
+        url,
+        progress: isNaN(progress) ? null : progress,
+        meetLinks: []
       });
     });
 
-    // Fallback: collect unique course links if dashboard cards were not rendered
-    if (courseMap.size === 0) {
-      doc.querySelectorAll('a[href*="/course/view.php?id="]').forEach(a => {
-        const href = a.getAttribute('href') || '';
-        const idMatch = href.match(/[?&]id=(\d+)/);
-        if (!idMatch) return;
-        const id = idMatch[1];
-        if (id === '1' || courseMap.has(id)) return;
-        const name = cleanText(a);
-        if (!name || name.length < 3 || /^trang chủ|home|site home$/i.test(name)) return;
-        const codeMatch = name.match(/\[([^\]]+)\]/);
-        courseMap.set(id, {
-          id,
-          name,
-          code: codeMatch ? codeMatch[1].trim() : '',
-          category: '',
-          progress: null,
-          url: `https://lms.hcmute.edu.vn/course/view.php?id=${id}`,
-          gradesUrl: `https://lms.hcmute.edu.vn/grade/report/user/index.php?id=${id}`
-        });
-      });
-    }
-
+    // Upcoming events / deadlines
     const events = [];
-    const seenEvents = new Set();
-    doc.querySelectorAll('[data-region="event-list-item"], .block_calendar_upcoming .event, .block_timeline .event-name-container').forEach(ev => {
-      const linkEl = ev.querySelector('a[href]');
-      const titleEl = ev.querySelector('.event-name, h6, a[href]');
-      const title = cleanText(titleEl);
-      if (!title) return;
+    const seenEv = new Set();
+    doc.querySelectorAll('[data-region="event-list-item"], .event[data-event-id], .calendar_event_course').forEach(el => {
+      const linkEl = el.querySelector('a[href]');
+      const title = cleanText((el.querySelector('h6, .event-name, .name') || linkEl || el).textContent);
       const url = linkEl ? (linkEl.href || linkEl.getAttribute('href') || '') : '';
-      const key = `${title}|${url}`;
-      if (seenEvents.has(key)) return;
-      seenEvents.add(key);
-
-      const timeEl = ev.querySelector('.date, small.text-right, .event-time, time');
-      const courseEl = ev.querySelector('.text-truncate, small');
+      if (!title || seenEv.has(title + url)) return;
+      seenEv.add(title + url);
+      const courseEl = el.querySelector('.course-name, small');
+      const timeEl = el.querySelector('.date, time, .event-time');
+      const lowerTitle = title.toLowerCase();
+      const type = lowerTitle.includes('quiz') || lowerTitle.includes('trắc nghiệm') || lowerTitle.includes('kiểm tra')
+        ? 'quiz'
+        : (lowerTitle.includes('assign') || lowerTitle.includes('nộp') || lowerTitle.includes('bài tập') ? 'assignment' : 'event');
       events.push({
         title,
-        courseName: courseEl ? cleanText(courseEl) : '',
-        timeText: timeEl ? cleanText(timeEl) : '',
-        timestamp: 0,
-        url: url.startsWith('http') ? url : (url ? `https://lms.hcmute.edu.vn${url.startsWith('/') ? '' : '/'}${url}` : 'https://lms.hcmute.edu.vn/my/'),
-        type: /quiz|trắc nghiệm|kiểm tra/i.test(title) ? 'quiz' : (/assign|bài tập|nộp/i.test(title) ? 'assignment' : 'event')
+        courseName: courseEl ? cleanText(courseEl.textContent) : '',
+        timeText: timeEl ? cleanText(timeEl.textContent) : '',
+        url,
+        type
       });
     });
 
-    return {
-      userName,
-      courses: Array.from(courseMap.values()),
-      events
-    };
-  },
+    return { userName, courses, events };
+  }
 
-  /**
-   * 7. Lấy dữ liệu LMS ưu tiên qua Moodle AJAX service (sesskey), fallback DOM
-   */
-  async fetchLmsDataAsync() {
-    const domData = this.parseLmsMy(document);
-    let courses = domData.courses || [];
-    let events = domData.events || [];
-    let userName = domData.userName || '';
-
+  async function fetchEnrolledCoursesAjax(sesskey) {
     try {
-      const sesskey = (window.M && window.M.cfg && window.M.cfg.sesskey) ? window.M.cfg.sesskey : '';
-      if (sesskey) {
-        const nowSec = Math.floor(Date.now() / 1000) - 86400;
-        const payload = [
-          {
-            index: 0,
-            methodname: 'core_course_get_enrolled_courses_by_timeline_classification',
-            args: {
-              offset: 0,
-              limit: 0,
-              classification: 'all',
-              sort: 'fullname'
-            }
-          },
-          {
-            index: 1,
-            methodname: 'core_calendar_get_action_events_by_timesort',
-            args: {
-              limitnum: 20,
-              timesortfrom: nowSec,
-              limittononsuspendedevents: true
-            }
-          }
-        ];
-
-        const resp = await fetch(`/lib/ajax/service.php?sesskey=${encodeURIComponent(sesskey)}`, {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
+      const resp = await fetch('https://lms.hcmute.edu.vn/lib/ajax/service.php?sesskey=' + encodeURIComponent(sesskey) + '&info=core_course_get_enrolled_courses_by_timeline_classification', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify([{
+          index: 0,
+          methodname: 'core_course_get_enrolled_courses_by_timeline_classification',
+          args: { offset: 0, limit: 0, classification: 'all', sort: 'fullname' }
+        }])
+      });
+      const json = await resp.json();
+      if (json && json[0] && !json[0].error && json[0].data && Array.isArray(json[0].data.courses)) {
+        return json[0].data.courses.map(c => {
+          const name = cleanText(c.fullname || c.shortname || '');
+          const codeMatch = (c.shortname || name).match(/([A-Z]{2,6}\d{4,6}[A-Z0-9_]*)/);
+          return {
+            id: String(c.id || ''),
+            code: codeMatch ? codeMatch[1] : (c.shortname || ''),
+            name,
+            category: cleanText(c.coursecategory || ''),
+            url: c.viewurl || ('https://lms.hcmute.edu.vn/course/view.php?id=' + c.id),
+            progress: typeof c.progress === 'number' ? Math.round(c.progress) : null,
+            meetLinks: []
+          };
         });
-
-        if (resp.ok) {
-          const json = await resp.json();
-          if (Array.isArray(json)) {
-            const cRes = json[0];
-            if (cRes && !cRes.error && cRes.data && Array.isArray(cRes.data.courses) && cRes.data.courses.length > 0) {
-              courses = cRes.data.courses.map(c => ({
-                id: String(c.id),
-                name: (c.fullname || c.shortname || '').trim(),
-                code: (c.shortname || '').trim(),
-                category: (c.coursecategory || '').trim(),
-                progress: (typeof c.progress === 'number' && !isNaN(c.progress)) ? Math.round(c.progress) : null,
-                url: c.viewurl || `https://lms.hcmute.edu.vn/course/view.php?id=${c.id}`,
-                gradesUrl: `https://lms.hcmute.edu.vn/grade/report/user/index.php?id=${c.id}`
-              }));
-            }
-
-            const eRes = json[1];
-            if (eRes && !eRes.error && eRes.data && Array.isArray(eRes.data.events) && eRes.data.events.length > 0) {
-              events = eRes.data.events.map(ev => {
-                const mod = (ev.modulename || '').toLowerCase();
-                return {
-                  title: (ev.name || ev.activityname || '').trim(),
-                  courseName: (ev.course && (ev.course.fullname || ev.course.shortname)) ? (ev.course.fullname || ev.course.shortname) : '',
-                  timeText: (ev.formattedtime || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(),
-                  timestamp: (ev.timesort || ev.timestart || 0) * 1000,
-                  url: ev.url || (ev.action && ev.action.url) || 'https://lms.hcmute.edu.vn/my/',
-                  type: mod.includes('quiz') ? 'quiz' : (mod.includes('assign') ? 'assignment' : 'event')
-                };
-              });
-            }
-          }
-        }
       }
+    } catch (e) { }
+    return [];
+  }
+
+  async function fetchCourseMeetLinks(course) {
+    if (!course || !course.url) return [];
+    try {
+      const resp = await fetch(course.url, { credentials: 'include' });
+      if (!resp.ok) return [];
+      const html = await resp.text();
+      return extractMeetLinksFromHtml(html);
     } catch (e) {
-      // Fall back cleanly to DOM-parsed data
+      return [];
+    }
+  }
+
+  async function fetchLmsDataAsync() {
+    const base = parseLmsMyFromDoc(document);
+    let courses = base.courses || [];
+
+    // Prefer Moodle AJAX if sesskey is available
+    const sessMatch = document.documentElement.innerHTML.match(/"sesskey"\s*:\s*"([^"]+)"/)
+      || (window.M && window.M.cfg && window.M.cfg.sesskey ? [null, window.M.cfg.sesskey] : null);
+
+    if (sessMatch && sessMatch[1]) {
+      const ajaxCourses = await fetchEnrolledCoursesAjax(sessMatch[1]);
+      if (ajaxCourses.length > 0) {
+        courses = ajaxCourses;
+      }
+    }
+
+    // Auto-scan Google Meet links inside each course page (limit concurrency to 4)
+    const batchSize = 4;
+    for (let i = 0; i < courses.length; i += batchSize) {
+      const slice = courses.slice(i, i + batchSize);
+      await Promise.all(slice.map(async c => {
+        c.meetLinks = await fetchCourseMeetLinks(c);
+      }));
     }
 
     return {
       type: 'lms',
-      data: { userName, courses, events }
+      data: {
+        userName: base.userName,
+        courses,
+        events: base.events || []
+      }
     };
   }
-};
 
-// Gắn lên window để Android WebView evaluateJavascript gọi trực tiếp
-if (typeof window !== 'undefined') {
-  window.HcmuteParser = HcmuteParser;
-}
+  function parseSchedules() {
+    const items = [];
+    const weekRangeEl = document.querySelector('.week-range, .current-week, h3, h4');
+    const weekRange = weekRangeEl ? cleanText(weekRangeEl.textContent) : '';
+    document.querySelectorAll('table tbody tr').forEach(tr => {
+      const tds = tr.querySelectorAll('td');
+      if (tds.length < 4) return;
+      const subject = cleanText(tds[1].textContent);
+      if (!subject) return;
+      items.push({
+        code: cleanText(tds[0].textContent),
+        subject,
+        periods: cleanText(tds[2].textContent),
+        room: cleanText(tds[3].textContent),
+        lecturer: tds[4] ? cleanText(tds[4].textContent) : '',
+        dayIndex: 0,
+        weekRange
+      });
+    });
+    return { type: 'schedules', data: { weekRange, items } };
+  }
+
+  function parseExams() {
+    const exams = [];
+    document.querySelectorAll('table tbody tr').forEach(tr => {
+      const tds = tr.querySelectorAll('td');
+      if (tds.length < 4) return;
+      exams.push({
+        subject: cleanText(tds[1].textContent),
+        date: cleanText(tds[2].textContent),
+        time: cleanText(tds[3].textContent),
+        room: tds[4] ? cleanText(tds[4].textContent) : '',
+        sbd: tds[5] ? cleanText(tds[5].textContent) : '',
+        format: tds[6] ? cleanText(tds[6].textContent) : ''
+      });
+    });
+    return { type: 'exams', data: exams };
+  }
+
+  function parseMarks() {
+    const subjects = [];
+    document.querySelectorAll('table tbody tr').forEach(tr => {
+      const tds = tr.querySelectorAll('td');
+      if (tds.length < 5) return;
+      subjects.push({
+        term: 'HK01',
+        year: '2026-2027',
+        code: cleanText(tds[0].textContent),
+        name: cleanText(tds[1].textContent),
+        credits: parseFloat(cleanText(tds[2].textContent)) || 0,
+        score10: cleanText(tds[3].textContent),
+        score4: cleanText(tds[4].textContent),
+        letter: tds[5] ? cleanText(tds[5].textContent) : '',
+        passed: true
+      });
+    });
+    return { type: 'marks', data: { subjects, summary: null } };
+  }
+
+  function parseInfo() {
+    const info = {};
+    const bodyText = document.body ? document.body.innerText : '';
+    const mssvMatch = bodyText.match(/MSSV\s*[:\-]?\s*(\d{6,12})/i);
+    if (mssvMatch) info.mssv = mssvMatch[1];
+    return { type: 'info', data: info };
+  }
+
+  function parseCurrentPage() {
+    const href = (window.location.href || '').toLowerCase();
+    if (href.includes('online.hcmute.edu.vn/login') || href.includes('signin')) {
+      return { type: 'login_required', data: null };
+    }
+    if (href.includes('/student/schedules')) return parseSchedules();
+    if (href.includes('/student/exam')) return parseExams();
+    if (href.includes('/student/marks')) return parseMarks();
+    if (href.includes('/student/info')) return parseInfo();
+    if (href.includes('lms.hcmute.edu.vn')) return { type: 'lms', data: parseLmsMyFromDoc(document) };
+    return null;
+  }
+
+  window.HcmuteParser = {
+    parseCurrentPage,
+    parseSchedules,
+    parseExams,
+    parseMarks,
+    parseInfo,
+    parseLmsMy: () => parseLmsMyFromDoc(document),
+    fetchLmsDataAsync,
+    extractMeetLinksFromHtml
+  };
+})();
