@@ -2111,7 +2111,20 @@
 
       if (lmsSubTab === 'courses') {
         const q = (document.getElementById('lms-search-input')?.value || '').trim().toLowerCase();
+        const hasTkb = Array.isArray(tkbData) && tkbData.length > 0;
         const courses = (lmsData.courses || []).filter(c => {
+          // Chỉ hiện môn có trong TKB (nếu TKB đã có dữ liệu)
+          if (hasTkb) {
+            const cCode = normalizeTextForMatch(c.code);
+            const cName = normalizeTextForMatch(c.name);
+            const inTkb = tkbData.some(it => {
+              const sCode = normalizeTextForMatch(it.code);
+              const sName = normalizeTextForMatch((it.subject || '').replace(/\([^)]*\)/g, ''));
+              return (sCode && cCode && (cCode.includes(sCode) || sCode.includes(cCode)))
+                || (sName && cName && sName.length >= 5 && (cName.includes(sName) || sName.includes(cName)));
+            });
+            if (!inTkb) return false;
+          }
           if (!q) return true;
           return (c.name || '').toLowerCase().includes(q)
             || (c.code || '').toLowerCase().includes(q)

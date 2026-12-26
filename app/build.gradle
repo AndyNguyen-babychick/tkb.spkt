@@ -10,8 +10,9 @@ android {
         applicationId "com.hcmute.schedule"
         minSdk 24
         targetSdk 34
-        versionCode 3
-        versionName "1.3.1"
+        def ghRunNumber = System.getenv("GITHUB_RUN_NUMBER")?.toInteger()
+        versionCode(ghRunNumber ?: 4)
+        versionName(ghRunNumber ? "1.${ghRunNumber}" : "4.1")
     }
 
     buildTypes {

@@ -407,15 +407,35 @@
 
   function parseInfo() {
     const info = {};
+    document.querySelectorAll('table tr').forEach(tr => {
+      const cells = tr.querySelectorAll('td, th');
+      if (cells.length < 2) return;
+      const k = cleanText(cells[0].textContent).toLowerCase();
+      const v = cleanText(cells[1].textContent);
+      if (!v) return;
+      if (!info.mssv && (k.includes('mã sinh viên') || k.includes('mã sv') || k.includes('mssv'))) info.mssv = v;
+      if (!info.name && (k.includes('họ và tên') || k.includes('họ tên'))) info.name = v;
+      if (!info.className && (k.includes('lớp sinh hoạt') || k === 'lớp' || k.includes('lớp học'))) info.className = v;
+      if (!info.academicYear && (k.includes('niên khóa') || k.includes('khóa học'))) info.academicYear = v;
+    });
+
     const bodyText = document.body ? document.body.innerText : '';
-    const mssvMatch = bodyText.match(/(?:MSSV|Mã sinh viên|Mã SV)\s*[:\-]?\s*(\d{6,12})/i);
-    if (mssvMatch) info.mssv = mssvMatch[1];
-    const nameMatch = bodyText.match(/(?:Họ và tên|Họ tên|Tên SV)\s*[:\-]?\s*([^\n\r]+)/i);
-    if (nameMatch) info.name = cleanText(nameMatch[1]);
-    const classMatch = bodyText.match(/(?:Lớp sinh hoạt|Lớp)\s*[:\-]?\s*([A-Z0-9_\-]+)/i);
-    if (classMatch) info.className = cleanText(classMatch[1]);
-    const yearMatch = bodyText.match(/(?:Niên khóa|Khóa học)\s*[:\-]?\s*([^\n\r]+)/i);
-    if (yearMatch) info.academicYear = cleanText(yearMatch[1]);
+    if (!info.mssv) {
+      const m = bodyText.match(/(?:MSSV|Mã sinh viên|Mã SV)\s*[:\-]?\s*(\d{6,12})/i);
+      if (m) info.mssv = m[1];
+    }
+    if (!info.name) {
+      const m = bodyText.match(/(?:Họ và tên|Họ tên|Tên SV)\s*[:\-]?\s*([^\n\r]+)/i);
+      if (m) info.name = cleanText(m[1]);
+    }
+    if (!info.className) {
+      const m = bodyText.match(/(?:Lớp sinh hoạt|Lớp)\s*[:\-]?\s*([A-Z0-9_\-]+)/i);
+      if (m) info.className = cleanText(m[1]);
+    }
+    if (!info.academicYear) {
+      const m = bodyText.match(/(?:Niên khóa|Khóa học)\s*[:\-]?\s*([^\n\r]+)/i);
+      if (m) info.academicYear = cleanText(m[1]);
+    }
     return { type: 'info', data: info };
   }
 
