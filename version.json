@@ -1,6 +1,6 @@
 {
-  "versionCode": 2,
-  "versionName": "1.2",
+  "versionCode": 3,
+  "versionName": "1.3",
   "apkUrl": "https://github.com/AndyNguyen-babychick/tkb.spkt/releases/latest/download/app-debug.apk",
-  "changelog": "Thêm tab LMS, bổ sung thêm link học online, sáng tkb môn học hôm nay"
+  "changelog": "Thêm widget lịch học, dark mode, bảng lưới TKB, đếm ngược ngày thi, tính GPA đúng & dự đoán GPA, ghi chú & link học online theo môn, nhắc lịch học/thi, xử lý hết hạn đăng nhập, nút đăng xuất & kiểm tra cập nhật."
 }
