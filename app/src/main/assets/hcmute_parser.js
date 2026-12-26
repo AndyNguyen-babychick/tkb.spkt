@@ -445,14 +445,19 @@
         const m = line.match(/[:\-]\s*(.+)$/);
         info.name = m ? cleanText(m[1]) : nextLine;
       }
-      if (!info.className && (lower.includes('lớp sinh hoạt') || lower === 'lớp' || lower.startsWith('lớp:'))) {
-        const m = line.match(/[:\-]\s*([A-Z0-9_\-]{4,20})/i);
-        const val = m ? cleanText(m[1]) : nextLine;
-        if (val && !/^sinh$/i.test(val) && /^[A-Z0-9_\-]{4,20}$/i.test(val)) info.className = val;
+      if (!info.className && (lower.includes('lớp sinh hoạt') || lower === 'lớp' || lower.startsWith('lớp:') || lower.startsWith('lớp '))) {
+        const m = line.match(/[:\-]\s*(.+)$/);
+        const val = cleanText(m ? m[1] : nextLine);
+        if (val && !/^(sinh|hoạt|học|lớp)$/i.test(val) && val.length >= 3) {
+          info.className = val;
+        }
       }
       if (!info.academicYear && (lower.includes('niên khóa') || lower.includes('khóa học'))) {
-        const m = line.match(/(\d{4}\s*-\s*\d{4})/) || nextLine.match(/(\d{4}\s*-\s*\d{4})/);
-        if (m) info.academicYear = cleanText(m[1]);
+        const m = line.match(/[:\-]\s*(.+)$/);
+        const val = cleanText(m ? m[1] : nextLine);
+        if (val && /\d{4}/.test(val)) {
+          info.academicYear = val;
+        }
       }
     }
 

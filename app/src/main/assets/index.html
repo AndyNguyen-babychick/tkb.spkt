@@ -1829,7 +1829,13 @@
         const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
         const filteredByWeek = list.filter(it => {
           const d = parseDateDDMMYYYY(it.date);
-          return d && d >= start && d <= end;
+          if (d) return d >= start && d <= end;
+          if (it.weekRange) {
+            const m = String(it.weekRange).match(/(\d{1,2}\/\d{1,2}\/\d{4})/);
+            const ws = m ? parseDateDDMMYYYY(m[1]) : null;
+            if (ws) return ws >= start && ws <= end;
+          }
+          return false;
         });
         if (filteredByWeek.length > 0) {
           list = filteredByWeek;

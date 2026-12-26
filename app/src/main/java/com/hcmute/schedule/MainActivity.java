@@ -83,18 +83,18 @@ public class MainActivity extends AppCompatActivity {
     private static final String LMS_LOGIN_URL = "https://lms.hcmute.edu.vn/login/index.php";
 
     private final String[] SYNC_URLS = new String[] {
-        "https://online.hcmute.edu.vn/student/schedules",
-        "https://online.hcmute.edu.vn/student/exam",
-        "https://online.hcmute.edu.vn/student/marks",
-        "https://online.hcmute.edu.vn/student/info",
-        LMS_MY_URL
+            "https://online.hcmute.edu.vn/student/schedules",
+            "https://online.hcmute.edu.vn/student/exam",
+            "https://online.hcmute.edu.vn/student/marks",
+            "https://online.hcmute.edu.vn/student/info",
+            LMS_MY_URL
     };
     private final String[] SYNC_LABELS = new String[] {
-        "TKB (1/5)",
-        "Lịch thi (2/5)",
-        "Bảng điểm (3/5)",
-        "Thông tin SV (4/5)",
-        "LMS (5/5)"
+            "TKB (1/5)",
+            "Lịch thi (2/5)",
+            "Bảng điểm (3/5)",
+            "Thông tin SV (4/5)",
+            "LMS (5/5)"
     };
     private int syncIndex = 0;
     private boolean isSyncing = false;
@@ -130,10 +130,10 @@ public class MainActivity extends AppCompatActivity {
         rootLayout.addView(webView);
         setContentView(rootLayout);
 
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_CALENDAR)
-                != PackageManager.PERMISSION_GRANTED) {
+        if (ContextCompat.checkSelfPermission(this,
+                Manifest.permission.WRITE_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this,
-                    new String[]{Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR},
+                    new String[] { Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR },
                     CALENDAR_PERMISSION_CODE);
         }
 
@@ -162,19 +162,21 @@ public class MainActivity extends AppCompatActivity {
 
         bgSyncWebView.setWebViewClient(new WebViewClient() {
             private boolean isOnlineLoginRedirect(String url) {
-                if (url == null) return false;
+                if (url == null)
+                    return false;
                 String lower = url.toLowerCase(Locale.ROOT);
                 return lower.contains("online.hcmute.edu.vn/login")
                         || lower.contains("accounts.google.com")
                         || lower.contains("signin")
                         || (lower.startsWith("https://online.hcmute.edu.vn")
-                            && !lower.contains("/student"));
+                                && !lower.contains("/student"));
             }
 
             @Override
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
-                if (!isSyncing || pageHandled || url == null || url.equals("about:blank")) return;
+                if (!isSyncing || pageHandled || url == null || url.equals("about:blank"))
+                    return;
 
                 String lower = url.toLowerCase(Locale.ROOT);
                 boolean isLmsStep = (syncIndex < SYNC_URLS.length && LMS_MY_URL.equals(SYNC_URLS[syncIndex]));
@@ -196,7 +198,8 @@ public class MainActivity extends AppCompatActivity {
                         return;
                     }
 
-                    if (!lower.contains("lms.hcmute.edu.vn")) return;
+                    if (!lower.contains("lms.hcmute.edu.vn"))
+                        return;
 
                     pageHandled = true;
                     lmsResultDelivered = false;
@@ -217,13 +220,17 @@ public class MainActivity extends AppCompatActivity {
                     abortSyncForExpiredSession();
                     return;
                 }
-                if (!url.contains("online.hcmute.edu.vn/student")) return;
+                if (!url.contains("online.hcmute.edu.vn/student"))
+                    return;
 
                 pageHandled = true;
                 cancelPageTimeout();
 
+                boolean isScheduleStep = (syncIndex == 0 && url.contains("/student/schedules"));
+
                 injectParserAndExtract(view, json -> {
-                    if (!isSyncing) return;
+                    if (!isSyncing)
+                        return;
                     if (json != null && !json.equals("null")) {
                         try {
                             JSONObject obj = new JSONObject(json);
@@ -235,7 +242,29 @@ public class MainActivity extends AppCompatActivity {
                         }
                         handleParsedData(json);
                     }
-                    nextSyncStep();
+
+                    if (!isScheduleStep) {
+                        nextSyncStep();
+                        return;
+                    }
+
+                    // Ở bước TKB: tự chọn tuần sau từ dropdown rồi chờ 2.5s đọc tiếp
+                    runOnUiThread(() -> webView.evaluateJavascript(
+                            "var s=document.getElementById('sync-status-text'); if(s) s.textContent='⏳ Đang tải TKB tuần sau...';",
+                            null));
+                    view.evaluateJavascript(
+                            "window.HcmuteParser && window.HcmuteParser.selectNextWeekSchedule ? window.HcmuteParser.selectNextWeekSchedule() : false",
+                            switched -> view.postDelayed(() -> view.evaluateJavascript(
+                                    "JSON.stringify(window.HcmuteParser ? window.HcmuteParser.parseCurrentPage() : null)",
+                                    nextResult -> {
+                                        if (!isSyncing)
+                                            return;
+                                        String nextJson = decodeEvaluateJavascriptResult(nextResult);
+                                        if (nextJson != null && !nextJson.equals("null")) {
+                                            handleParsedData(nextJson);
+                                        }
+                                        nextSyncStep();
+                                    }), 2500));
                 });
             }
         });
@@ -247,7 +276,8 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void onLmsJson(String json) {
             runOnUiThread(() -> {
-                if (!isSyncing || lmsResultDelivered) return;
+                if (!isSyncing || lmsResultDelivered)
+                    return;
                 lmsResultDelivered = true;
                 cancelPageTimeout();
                 if (json != null && !json.isEmpty() && !json.equals("null")) {
@@ -264,7 +294,8 @@ public class MainActivity extends AppCompatActivity {
         cancelPageTimeout();
         runOnUiThread(() -> {
             webView.evaluateJavascript("if(window.onSessionExpired) window.onSessionExpired();", null);
-            Toast.makeText(MainActivity.this, "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại!", Toast.LENGTH_LONG).show();
+            Toast.makeText(MainActivity.this, "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại!", Toast.LENGTH_LONG)
+                    .show();
         });
     }
 
@@ -274,7 +305,8 @@ public class MainActivity extends AppCompatActivity {
             cancelPageTimeout();
             runOnUiThread(() -> {
                 webView.evaluateJavascript("if(window.onSyncFinished) window.onSyncFinished();", null);
-                Toast.makeText(MainActivity.this, "Đã đồng bộ xong TKB, Lịch thi, Điểm & LMS!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(MainActivity.this, "Đã đồng bộ xong TKB, Lịch thi, Điểm & LMS!", Toast.LENGTH_SHORT)
+                        .show();
             });
             return;
         }
@@ -282,9 +314,8 @@ public class MainActivity extends AppCompatActivity {
         pageHandled = false;
         String label = SYNC_LABELS[syncIndex];
         runOnUiThread(() -> webView.evaluateJavascript(
-            "var s=document.getElementById('sync-status-text'); if(s) s.textContent='⏳ Đang tải " + label + "...';",
-            null
-        ));
+                "var s=document.getElementById('sync-status-text'); if(s) s.textContent='⏳ Đang tải " + label + "...';",
+                null));
 
         cancelPageTimeout();
         syncTimeoutRunnable = () -> {
@@ -327,8 +358,7 @@ public class MainActivity extends AppCompatActivity {
         settings.setBuiltInZoomControls(true);
         settings.setDisplayZoomControls(false);
         settings.setUserAgentString(
-            "Mozilla/5.0 (Linux; Android 14; Pixel 9 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
-        );
+                "Mozilla/5.0 (Linux; Android 14; Pixel 9 Pro) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36");
 
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(wv, true);
@@ -339,7 +369,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /**
-     * Safely decodes the JSON string literal returned by WebView.evaluateJavascript.
+     * Safely decodes the JSON string literal returned by
+     * WebView.evaluateJavascript.
      */
     private String decodeEvaluateJavascriptResult(String result) {
         if (result == null || result.equals("null") || result.equals("undefined")) {
@@ -375,13 +406,9 @@ public class MainActivity extends AppCompatActivity {
             reader.close();
             String parserJs = sb.toString();
 
-            view.evaluateJavascript(parserJs, value ->
-                view.postDelayed(() ->
-                    view.evaluateJavascript(
-                        "JSON.stringify(window.HcmuteParser ? window.HcmuteParser.parseCurrentPage() : null)",
-                        result -> callback.onResult(decodeEvaluateJavascriptResult(result))
-                    ), 3000)
-            );
+            view.evaluateJavascript(parserJs, value -> view.postDelayed(() -> view.evaluateJavascript(
+                    "JSON.stringify(window.HcmuteParser ? window.HcmuteParser.parseCurrentPage() : null)",
+                    result -> callback.onResult(decodeEvaluateJavascriptResult(result))), 3000));
         } catch (Exception e) {
             e.printStackTrace();
             callback.onResult(null);
@@ -391,7 +418,8 @@ public class MainActivity extends AppCompatActivity {
     private void handleParsedData(String cleanJson) {
         runOnUiThread(() -> {
             String quoted = JSONObject.quote(cleanJson);
-            String jsCall = "if (window.onHcmuteData) { try { window.onHcmuteData(JSON.parse(" + quoted + ")); } catch(e) {} }";
+            String jsCall = "if (window.onHcmuteData) { try { window.onHcmuteData(JSON.parse(" + quoted
+                    + ")); } catch(e) {} }";
             webView.evaluateJavascript(jsCall, null);
         });
     }
@@ -402,7 +430,7 @@ public class MainActivity extends AppCompatActivity {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 return pInfo.getLongVersionCode();
             } else {
-                //noinspection deprecation
+                // noinspection deprecation
                 return pInfo.versionCode;
             }
         } catch (Exception e) {
@@ -425,17 +453,14 @@ public class MainActivity extends AppCompatActivity {
     private void injectParserAndExtractLmsAsync(WebView view) {
         try {
             String parserJs = loadParserAssetJs();
-            view.evaluateJavascript(parserJs, value ->
-                view.postDelayed(() -> view.evaluateJavascript(
+            view.evaluateJavascript(parserJs, value -> view.postDelayed(() -> view.evaluateJavascript(
                     "(function(){"
-                        + "if(!window.HcmuteParser||!window.HcmuteParser.fetchLmsDataAsync){window.LmsBridge.onLmsJson('null');return;}"
-                        + "window.HcmuteParser.fetchLmsDataAsync()"
-                        + ".then(function(res){window.LmsBridge.onLmsJson(JSON.stringify(res));})"
-                        + ".catch(function(){window.LmsBridge.onLmsJson(JSON.stringify(window.HcmuteParser.parseCurrentPage()));});"
-                        + "})();",
-                    null
-                ), 1200)
-            );
+                            + "if(!window.HcmuteParser||!window.HcmuteParser.fetchLmsDataAsync){window.LmsBridge.onLmsJson('null');return;}"
+                            + "window.HcmuteParser.fetchLmsDataAsync()"
+                            + ".then(function(res){window.LmsBridge.onLmsJson(JSON.stringify(res));})"
+                            + ".catch(function(){window.LmsBridge.onLmsJson(JSON.stringify(window.HcmuteParser.parseCurrentPage()));});"
+                            + "})();",
+                    null), 1200));
         } catch (Exception e) {
             e.printStackTrace();
             if (!lmsResultDelivered) {
@@ -449,13 +474,14 @@ public class MainActivity extends AppCompatActivity {
     private String[] getDecryptedCredentialsPair() {
         try {
             SharedPreferences prefs = getSharedPreferences(PREF_AUTH, MODE_PRIVATE);
-            if (!prefs.getBoolean(KEY_REMEMBER, false)) return new String[]{"", ""};
-            return new String[]{
-                decryptSecret(prefs.getString(KEY_ENC_USER, "")),
-                decryptSecret(prefs.getString(KEY_ENC_PASS, ""))
+            if (!prefs.getBoolean(KEY_REMEMBER, false))
+                return new String[] { "", "" };
+            return new String[] {
+                    decryptSecret(prefs.getString(KEY_ENC_USER, "")),
+                    decryptSecret(prefs.getString(KEY_ENC_PASS, ""))
             };
         } catch (Exception e) {
-            return new String[]{"", ""};
+            return new String[] { "", "" };
         }
     }
 
@@ -488,7 +514,8 @@ public class MainActivity extends AppCompatActivity {
 
     private void startFullSyncInternal() {
         runOnUiThread(() -> {
-            if (isSyncing) return;
+            if (isSyncing)
+                return;
             isSyncing = true;
             lmsAutoLoginAttempted = false;
             syncIndex = 0;
@@ -499,7 +526,8 @@ public class MainActivity extends AppCompatActivity {
 
     private void syncLmsOnlyInternal() {
         runOnUiThread(() -> {
-            if (isSyncing) return;
+            if (isSyncing)
+                return;
             isSyncing = true;
             lmsAutoLoginAttempted = true;
             syncIndex = SYNC_URLS.length - 1;
@@ -513,8 +541,8 @@ public class MainActivity extends AppCompatActivity {
         if (loginDialog != null && loginDialog.isShowing()) {
             loginDialog.dismiss();
         }
-        final boolean[] lmsLoginDone = new boolean[]{false};
-        final boolean[] lmsAutoTried = new boolean[]{false};
+        final boolean[] lmsLoginDone = new boolean[] { false };
+        final boolean[] lmsAutoTried = new boolean[] { false };
         String[] creds = getDecryptedCredentialsPair();
 
         loginDialog = new Dialog(this, android.R.style.Theme_Light_NoTitleBar_Fullscreen);
@@ -547,20 +575,24 @@ public class MainActivity extends AppCompatActivity {
 
         lmsLoginWv.setWebViewClient(new WebViewClient() {
             private void checkSuccess(String url) {
-                if (lmsLoginDone[0] || url == null) return;
+                if (lmsLoginDone[0] || url == null)
+                    return;
                 String lower = url.toLowerCase(Locale.ROOT);
                 if (lower.contains("lms.hcmute.edu.vn")
                         && !lower.contains("/login")
                         && !lower.contains("accounts.google.com")
-                        && (lower.contains("/my") || lower.contains("/course/") || lower.endsWith("lms.hcmute.edu.vn/"))) {
+                        && (lower.contains("/my") || lower.contains("/course/")
+                                || lower.endsWith("lms.hcmute.edu.vn/"))) {
                     lmsLoginDone[0] = true;
                     CookieManager.getInstance().flush();
                     runOnUiThread(() -> {
                         if (loginDialog != null && loginDialog.isShowing()) {
                             loginDialog.dismiss();
                         }
-                        webView.evaluateJavascript("if(window.onLmsLoginCompleted) window.onLmsLoginCompleted();", null);
-                        Toast.makeText(MainActivity.this, "Đã đăng nhập LMS! Đang tải khóa học...", Toast.LENGTH_SHORT).show();
+                        webView.evaluateJavascript("if(window.onLmsLoginCompleted) window.onLmsLoginCompleted();",
+                                null);
+                        Toast.makeText(MainActivity.this, "Đã đăng nhập LMS! Đang tải khóa học...", Toast.LENGTH_SHORT)
+                                .show();
                         syncLmsOnlyInternal();
                     });
                 }
@@ -570,7 +602,8 @@ public class MainActivity extends AppCompatActivity {
             public void onPageFinished(WebView view, String url) {
                 super.onPageFinished(view, url);
                 checkSuccess(url);
-                if (!lmsLoginDone[0] && !lmsAutoTried[0] && url != null && url.toLowerCase(Locale.ROOT).contains("lms.hcmute.edu.vn/login")) {
+                if (!lmsLoginDone[0] && !lmsAutoTried[0] && url != null
+                        && url.toLowerCase(Locale.ROOT).contains("lms.hcmute.edu.vn/login")) {
                     lmsAutoTried[0] = true;
                     view.evaluateJavascript(buildLmsAutoLoginScript(creds[0], creds[1]), null);
                 }
@@ -676,16 +709,15 @@ public class MainActivity extends AppCompatActivity {
                 CookieManager.getInstance().flush();
                 // Make Moodle pages feel cleaner & mobile-app friendly
                 view.evaluateJavascript(
-                    "(function(){"
-                        + "var m=document.querySelector('meta[name=\"viewport\"]');"
-                        + "if(!m){m=document.createElement('meta');m.name='viewport';m.content='width=device-width, initial-scale=1.0';document.head.appendChild(m);}"
-                        + "var s=document.getElementById('ute-mobile-css');"
-                        + "if(!s){s=document.createElement('style');s.id='ute-mobile-css';"
-                        + "s.textContent='body{overflow-x:hidden;} .pagelayout-standard #page.drawers .main-inner,.main-inner{padding-left:8px!important;padding-right:8px!important;margin-top:8px!important;} footer#page-footer{display:none!important;}';"
-                        + "document.head.appendChild(s);}"
-                        + "})();",
-                    null
-                );
+                        "(function(){"
+                                + "var m=document.querySelector('meta[name=\"viewport\"]');"
+                                + "if(!m){m=document.createElement('meta');m.name='viewport';m.content='width=device-width, initial-scale=1.0';document.head.appendChild(m);}"
+                                + "var s=document.getElementById('ute-mobile-css');"
+                                + "if(!s){s=document.createElement('style');s.id='ute-mobile-css';"
+                                + "s.textContent='body{overflow-x:hidden;} .pagelayout-standard #page.drawers .main-inner,.main-inner{padding-left:8px!important;padding-right:8px!important;margin-top:8px!important;} footer#page-footer{display:none!important;}';"
+                                + "document.head.appendChild(s);}"
+                                + "})();",
+                        null);
                 String t = view.getTitle();
                 if (t != null && !t.trim().isEmpty()) {
                     titleView.setText(t.replace("| HCMUTE", "").trim());
@@ -710,11 +742,14 @@ public class MainActivity extends AppCompatActivity {
             }
         });
         refreshBtn.setOnClickListener(v -> {
-            if (lmsViewerWebView != null) lmsViewerWebView.reload();
+            if (lmsViewerWebView != null)
+                lmsViewerWebView.reload();
         });
         extBtn.setOnClickListener(v -> {
             try {
-                String current = (lmsViewerWebView != null && lmsViewerWebView.getUrl() != null) ? lmsViewerWebView.getUrl() : initialUrl;
+                String current = (lmsViewerWebView != null && lmsViewerWebView.getUrl() != null)
+                        ? lmsViewerWebView.getUrl()
+                        : initialUrl;
                 startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(current)));
             } catch (Exception e) {
                 Toast.makeText(MainActivity.this, "Không mở được trình duyệt", Toast.LENGTH_SHORT).show();
@@ -750,8 +785,7 @@ public class MainActivity extends AppCompatActivity {
         KeyGenerator keyGenerator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
         KeyGenParameterSpec spec = new KeyGenParameterSpec.Builder(
                 KEYSTORE_ALIAS,
-                KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT
-        )
+                KeyProperties.PURPOSE_ENCRYPT | KeyProperties.PURPOSE_DECRYPT)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
                 .build();
@@ -760,7 +794,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private String encryptSecret(String plainText) {
-        if (plainText == null || plainText.isEmpty()) return "";
+        if (plainText == null || plainText.isEmpty())
+            return "";
         try {
             SecretKey key = getOrCreateSecretKey();
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
@@ -774,7 +809,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private String decryptSecret(String stored) {
-        if (stored == null || !stored.contains(":")) return "";
+        if (stored == null || !stored.contains(":"))
+            return "";
         try {
             String[] parts = stored.split(":", 2);
             byte[] iv = Base64.decode(parts[0], Base64.NO_WRAP);
@@ -842,8 +878,8 @@ public class MainActivity extends AppCompatActivity {
             loginDialog.dismiss();
         }
 
-        final boolean[] loginSuccessHandled = new boolean[]{false};
-        final boolean[] autoFillInjected = new boolean[]{false};
+        final boolean[] loginSuccessHandled = new boolean[] { false };
+        final boolean[] autoFillInjected = new boolean[] { false };
 
         loginDialog = new Dialog(this, android.R.style.Theme_Light_NoTitleBar_Fullscreen);
 
@@ -885,7 +921,8 @@ public class MainActivity extends AppCompatActivity {
             }
 
             private void checkLoginSuccess(String url) {
-                if (loginSuccessHandled[0]) return;
+                if (loginSuccessHandled[0])
+                    return;
                 if (url != null && url.contains("online.hcmute.edu.vn/student") && !url.contains("login")) {
                     loginSuccessHandled[0] = true;
                     CookieManager.getInstance().flush();
@@ -894,7 +931,8 @@ public class MainActivity extends AppCompatActivity {
                             loginDialog.dismiss();
                         }
                         webView.evaluateJavascript("if(window.onLoginCompleted) window.onLoginCompleted();", null);
-                        Toast.makeText(MainActivity.this, "Đăng nhập thành công! Đang tự động đồng bộ...", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(MainActivity.this, "Đăng nhập thành công! Đang tự động đồng bộ...",
+                                Toast.LENGTH_SHORT).show();
                         // Automatically start full sync right after login
                         startFullSyncInternal();
                     });
@@ -931,7 +969,9 @@ public class MainActivity extends AppCompatActivity {
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                 childWebView.setWebViewClient(new WebViewClient() {
                     @Override
-                    public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) { return false; }
+                    public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest req) {
+                        return false;
+                    }
                 });
                 childWebView.setWebChromeClient(new WebChromeClient() {
                     @Override
@@ -976,15 +1016,15 @@ public class MainActivity extends AppCompatActivity {
                 String[] projection = new String[] { CalendarContract.Calendars._ID };
                 String selection = CalendarContract.Calendars.VISIBLE + " = 1";
                 cursor = getContentResolver().query(
-                    CalendarContract.Calendars.CONTENT_URI, projection, selection, null, null
-                );
+                        CalendarContract.Calendars.CONTENT_URI, projection, selection, null, null);
                 if (cursor != null && cursor.moveToFirst()) {
                     return cursor.getLong(0);
                 }
             } catch (Exception e) {
                 e.printStackTrace();
             } finally {
-                if (cursor != null) cursor.close();
+                if (cursor != null)
+                    cursor.close();
             }
             return 1L;
         }
@@ -1003,7 +1043,8 @@ public class MainActivity extends AppCompatActivity {
         }
 
         private void insertReminders(ContentResolver cr, long eventId, int[] reminderMinutes) {
-            if (reminderMinutes == null || eventId <= 0) return;
+            if (reminderMinutes == null || eventId <= 0)
+                return;
             for (int minutes : reminderMinutes) {
                 try {
                     ContentValues rv = new ContentValues();
@@ -1034,7 +1075,8 @@ public class MainActivity extends AppCompatActivity {
 
                 Date startDate = sdf.parse(dateStr + " " + startTime);
                 Date endDate = sdf.parse(dateStr + " " + endTime);
-                if (startDate == null || endDate == null) continue;
+                if (startDate == null || endDate == null)
+                    continue;
 
                 ContentValues values = new ContentValues();
                 values.put(CalendarContract.Events.CALENDAR_ID, calId);
@@ -1044,7 +1086,8 @@ public class MainActivity extends AppCompatActivity {
                 values.put(CalendarContract.Events.DTSTART, startDate.getTime());
                 values.put(CalendarContract.Events.DTEND, endDate.getTime());
                 values.put(CalendarContract.Events.EVENT_TIMEZONE, TimeZone.getDefault().getID());
-                values.put(CalendarContract.Events.HAS_ALARM, (reminderMinutes != null && reminderMinutes.length > 0) ? 1 : 0);
+                values.put(CalendarContract.Events.HAS_ALARM,
+                        (reminderMinutes != null && reminderMinutes.length > 0) ? 1 : 0);
 
                 Uri uri = cr.insert(CalendarContract.Events.CONTENT_URI, values);
                 if (uri != null) {
@@ -1064,22 +1107,23 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void deleteAllSyncedTKB() {
             runOnUiThread(() -> {
-                if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.WRITE_CALENDAR)
-                        != PackageManager.PERMISSION_GRANTED) {
+                if (ContextCompat.checkSelfPermission(MainActivity.this,
+                        Manifest.permission.WRITE_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
                     showToast("Chưa cấp quyền Lịch! Vui lòng cấp quyền trong Cài đặt.");
                     return;
                 }
                 int count = deleteEventsByTagInternal(APP_TKB_TAG);
                 getSharedPreferences(PREF_NAME, MODE_PRIVATE).edit().remove(KEY_LAST_WEEK).apply();
-                showToast(count > 0 ? "Đã xóa " + count + " lịch học do app đồng bộ." : "Không có lịch học app nào để xóa.");
+                showToast(count > 0 ? "Đã xóa " + count + " lịch học do app đồng bộ."
+                        : "Không có lịch học app nào để xóa.");
             });
         }
 
         @JavascriptInterface
         public void syncTKBWeekBatch(String eventsJson, String currentWeekKey) {
             runOnUiThread(() -> {
-                if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.WRITE_CALENDAR)
-                        != PackageManager.PERMISSION_GRANTED) {
+                if (ContextCompat.checkSelfPermission(MainActivity.this,
+                        Manifest.permission.WRITE_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
                     showToast("Chưa cấp quyền Lịch! Vui lòng cấp quyền trong Cài đặt.");
                     return;
                 }
@@ -1087,7 +1131,7 @@ public class MainActivity extends AppCompatActivity {
                     SharedPreferences prefs = getSharedPreferences(PREF_NAME, MODE_PRIVATE);
                     deleteEventsByTagInternal(APP_TKB_TAG);
                     // Remind 15 minutes before class
-                    int inserted = insertEventsBatchInternal(eventsJson, APP_TKB_TAG, new int[]{15});
+                    int inserted = insertEventsBatchInternal(eventsJson, APP_TKB_TAG, new int[] { 15 });
                     prefs.edit().putString(KEY_LAST_WEEK, currentWeekKey).apply();
                     showToast("Đã đồng bộ " + inserted + " buổi học (nhắc trước 15 phút)!");
                 } catch (Exception e) {
@@ -1099,28 +1143,29 @@ public class MainActivity extends AppCompatActivity {
         @JavascriptInterface
         public void deleteAllSyncedExam() {
             runOnUiThread(() -> {
-                if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.WRITE_CALENDAR)
-                        != PackageManager.PERMISSION_GRANTED) {
+                if (ContextCompat.checkSelfPermission(MainActivity.this,
+                        Manifest.permission.WRITE_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
                     showToast("Chưa cấp quyền Lịch! Vui lòng cấp quyền trong Cài đặt.");
                     return;
                 }
                 int count = deleteEventsByTagInternal(APP_EXAM_TAG);
-                showToast(count > 0 ? "Đã xóa " + count + " lịch thi do app đồng bộ." : "Không có lịch thi app nào để xóa.");
+                showToast(count > 0 ? "Đã xóa " + count + " lịch thi do app đồng bộ."
+                        : "Không có lịch thi app nào để xóa.");
             });
         }
 
         @JavascriptInterface
         public void syncExamBatch(String eventsJson) {
             runOnUiThread(() -> {
-                if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.WRITE_CALENDAR)
-                        != PackageManager.PERMISSION_GRANTED) {
+                if (ContextCompat.checkSelfPermission(MainActivity.this,
+                        Manifest.permission.WRITE_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
                     showToast("Chưa cấp quyền Lịch! Vui lòng cấp quyền trong Cài đặt.");
                     return;
                 }
                 try {
                     deleteEventsByTagInternal(APP_EXAM_TAG);
                     // Remind 1 day (1440 min) and 1 hour (60 min) before exam
-                    int inserted = insertEventsBatchInternal(eventsJson, APP_EXAM_TAG, new int[]{1440, 60});
+                    int inserted = insertEventsBatchInternal(eventsJson, APP_EXAM_TAG, new int[] { 1440, 60 });
                     showToast("Đã đồng bộ " + inserted + " buổi thi (nhắc trước 1 ngày & 1 giờ)!");
                 } catch (Exception e) {
                     showToast("Lỗi đồng bộ lịch thi: " + e.getMessage());
@@ -1177,10 +1222,12 @@ public class MainActivity extends AppCompatActivity {
             try {
                 SharedPreferences prefs = getSharedPreferences(PREF_AUTH, MODE_PRIVATE);
                 boolean remember = prefs.getBoolean(KEY_REMEMBER, false);
-                if (!remember) return "";
+                if (!remember)
+                    return "";
                 String user = decryptSecret(prefs.getString(KEY_ENC_USER, ""));
                 String pass = decryptSecret(prefs.getString(KEY_ENC_PASS, ""));
-                if (user.isEmpty()) return "";
+                if (user.isEmpty())
+                    return "";
                 JSONObject obj = new JSONObject();
                 obj.put("username", user);
                 obj.put("password", pass);
@@ -1204,7 +1251,8 @@ public class MainActivity extends AppCompatActivity {
 
         @JavascriptInterface
         public void openExternalUrl(String url) {
-            if (url == null || url.trim().isEmpty()) return;
+            if (url == null || url.trim().isEmpty())
+                return;
             String trimmed = url.trim();
             if (!trimmed.startsWith("http://") && !trimmed.startsWith("https://")) {
                 trimmed = "https://" + trimmed;
@@ -1264,7 +1312,8 @@ public class MainActivity extends AppCompatActivity {
                     BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream()));
                     StringBuilder sb = new StringBuilder();
                     String line;
-                    while ((line = br.readLine()) != null) sb.append(line);
+                    while ((line = br.readLine()) != null)
+                        sb.append(line);
                     br.close();
 
                     JSONObject obj = new JSONObject(sb.toString());
@@ -1276,31 +1325,36 @@ public class MainActivity extends AppCompatActivity {
                     long currentCode = getCurrentVersionCode();
 
                     runOnUiThread(() -> {
-                        if (isFinishing() || isDestroyed()) return;
+                        if (isFinishing() || isDestroyed())
+                            return;
                         if (latestCode > currentCode) {
                             new AlertDialog.Builder(MainActivity.this)
-                                .setTitle("Có bản cập nhật mới (" + latestName + ")")
-                                .setMessage(changelog + "\n\nNhấn Cập nhật để tải APK về cài đè.")
-                                .setPositiveButton("Cập nhật", (d, w) -> {
-                                    Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl));
-                                    startActivity(i);
-                                })
-                                .setNegativeButton("Để sau", null)
-                                .show();
+                                    .setTitle("Có bản cập nhật mới (" + latestName + ")")
+                                    .setMessage(changelog + "\n\nNhấn Cập nhật để tải APK về cài đè.")
+                                    .setPositiveButton("Cập nhật", (d, w) -> {
+                                        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl));
+                                        startActivity(i);
+                                    })
+                                    .setNegativeButton("Để sau", null)
+                                    .show();
                         } else if (manual) {
-                            Toast.makeText(MainActivity.this, "Bạn đang dùng bản mới nhất (" + getAppVersion() + ")!", Toast.LENGTH_SHORT).show();
+                            Toast.makeText(MainActivity.this, "Bạn đang dùng bản mới nhất (" + getAppVersion() + ")!",
+                                    Toast.LENGTH_SHORT).show();
                         }
                     });
                 } catch (Exception e) {
                     if (manual) {
-                        runOnUiThread(() -> Toast.makeText(MainActivity.this, "Không kiểm tra được cập nhật", Toast.LENGTH_SHORT).show());
+                        runOnUiThread(() -> Toast
+                                .makeText(MainActivity.this, "Không kiểm tra được cập nhật", Toast.LENGTH_SHORT)
+                                .show());
                     }
                 }
             }).start();
         }
 
         @JavascriptInterface
-        public void addCalendarEvent(String title, String location, String description, String dateStr, String startTime, String endTime) {
+        public void addCalendarEvent(String title, String location, String description, String dateStr,
+                String startTime, String endTime) {
             try {
                 SimpleDateFormat sdf = new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault());
                 Date startDate = sdf.parse(dateStr.trim() + " " + startTime.trim());
