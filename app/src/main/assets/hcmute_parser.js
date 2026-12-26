@@ -236,80 +236,80 @@
     const items = [];
     let weekRange = '';
     const allText = document.body ? document.body.innerText : '';
-    const wkMatch = allText.match(/(\d{1,2}\/\d{1,2}\/\d{4})\s*(?:-|đến|to)\s*(\d{1,2}\/\d{1,2}\/\d{4})/i);
+    const wkMatch = allText.match(/(\d{1,2}\/\d{1,2}\/\d{4})\s*-\s*(\d{1,2}\/\d{1,2}\/\d{4})/);
     if (wkMatch) weekRange = `${wkMatch[1]} - ${wkMatch[2]}`;
 
-    const dayKeywords = ['thứ 2', 'thứ 3', 'thứ 4', 'thứ 5', 'thứ 6', 'thứ 7', 'chủ nhật'];
+    const parseDayIndex = (txt) => {
+      const t = cleanText(txt).toLowerCase();
+      if (t.includes('chủ nhật') || t === 'cn') return 6;
+      const m = t.match(/thứ\s*(\d)/i) || t.match(/^(\d)$/);
+      if (m) return Math.max(0, Math.min(6, parseInt(m[1], 10) - 2));
+      return -1;
+    };
+
+    const extractCellItems = (td, dayIndex) => {
+      const raw = cleanText(td.innerText || td.textContent);
+      if (!raw || raw.length < 5) return;
+
+      // Tách nếu 1 ô có nhiều môn (bắt đầu bằng "Môn:")
+      const blocks = raw.split(/(?=Môn\s*:)/i).map(s => cleanText(s)).filter(b => b.length >= 5);
+      blocks.forEach(txt => {
+        // Tên môn & mã môn: "Môn: Vật lý 2 (PHYS131002)"
+        let subject = '';
+        let code = '';
+        const mSub = txt.match(/Môn\s*:\s*([^(\n\r]+)(?:\(([^)]+)\))?/i);
+        if (mSub) {
+          subject = cleanText(mSub[1]);
+          code = cleanText(mSub[2] || '');
+        } else {
+          subject = cleanText(txt.split(/Lớp:|Tiết:|Phòng:|GV:/i)[0]);
+        }
+        if (!subject) return;
+
+        const pMatch = txt.match(/Tiết\s*:\s*(\d+\s*(?:->|-)\s*\d+|\d+)/i);
+        const rMatch = txt.match(/Phòng\s*:\s*([^\s,;|]+)/i);
+        const gvMatch = txt.match(/(?:GV|Giảng viên)\s*:\s*(.+?)(?=Đã học:|Nội dung:|$)/i);
+
+        items.push({
+          code,
+          subject,
+          periods: pMatch ? pMatch[1].replace(/\s*-\s*/, ' -> ') : '',
+          room: rMatch ? cleanText(rMatch[1]) : 'Online',
+          lecturer: gvMatch ? cleanText(gvMatch[1]) : '',
+          dayIndex,
+          weekRange
+        });
+      });
+    };
 
     document.querySelectorAll('table').forEach(table => {
-      const hMap = getHeaderMap(table);
-      const colCode = findColIndex(hMap, ['mã mh', 'mã học phần', 'mã môn']);
-      const colName = findColIndex(hMap, ['tên mh', 'tên học phần', 'tên môn', 'môn học']);
-      const colRoom = findColIndex(hMap, ['phòng']);
-      const colPeriod = findColIndex(hMap, ['tiết']);
-      const colLecturer = findColIndex(hMap, ['giảng viên', 'gv']);
-      const colDay = findColIndex(hMap, ['thứ']);
+      const headers = Array.from(table.querySelectorAll('thead th, tr:first-child th, tr:first-child td'))
+        .map(el => cleanText(el.textContent).toLowerCase());
 
-      // Case A: Standard list table
-      if (colName !== -1 && (colPeriod !== -1 || colRoom !== -1)) {
+      // Dạng 1 (chuẩn trên web HCMUTE mobile/desktop): Cột là Sáng | Chiều | Tối, dòng là Thứ 2..CN
+      const isSessionGrid = headers.some(h => h.includes('sáng') || h.includes('chiều') || h.includes('tối'));
+      if (isSessionGrid) {
         table.querySelectorAll('tbody tr').forEach(tr => {
-          const tds = tr.querySelectorAll('td');
-          if (tds.length < 3) return;
-          const subject = cleanText(tds[colName]?.textContent);
-          if (!subject) return;
-          let dayIndex = 0;
-          if (colDay !== -1 && tds[colDay]) {
-            const dText = cleanText(tds[colDay].textContent).toLowerCase();
-            if (dText.includes('cn') || dText.includes('chủ nhật')) dayIndex = 6;
-            else {
-              const dm = dText.match(/(\d)/);
-              if (dm) dayIndex = Math.max(0, Math.min(6, parseInt(dm[1], 10) - 2));
-            }
+          const tds = tr.querySelectorAll('td, th');
+          if (tds.length < 2) return;
+          const dayIndex = parseDayIndex(tds[0].textContent);
+          if (dayIndex === -1) return;
+          for (let c = 1; c < tds.length; c++) {
+            extractCellItems(tds[c], dayIndex);
           }
-          items.push({
-            code: colCode !== -1 ? cleanText(tds[colCode]?.textContent) : '',
-            subject,
-            periods: colPeriod !== -1 ? cleanText(tds[colPeriod]?.textContent) : '',
-            room: colRoom !== -1 ? cleanText(tds[colRoom]?.textContent) : 'Online',
-            lecturer: colLecturer !== -1 ? cleanText(tds[colLecturer]?.textContent) : '',
-            dayIndex,
-            weekRange
-          });
         });
-      } else {
-        // Case B: Grid timetable (columns = Thứ 2..CN)
-        const headers = Array.from(table.querySelectorAll('thead th, tr:first-child th')).map(th => cleanText(th.textContent).toLowerCase());
-        const hasDays = headers.some(h => dayKeywords.some(k => h.includes(k)));
-        if (!hasDays) return;
+        return;
+      }
 
+      // Dạng 2 (dự phòng): Cột là Thứ 2..CN
+      const dayKeywords = ['thứ 2', 'thứ 3', 'thứ 4', 'thứ 5', 'thứ 6', 'thứ 7', 'chủ nhật'];
+      const hasDayCols = headers.some(h => dayKeywords.some(k => h.includes(k)));
+      if (hasDayCols) {
         table.querySelectorAll('tbody tr').forEach(tr => {
           const tds = tr.querySelectorAll('td');
           tds.forEach((td, cIdx) => {
-            const hText = headers[cIdx] || '';
-            let dayIndex = -1;
-            for (let d = 0; d < dayKeywords.length; d++) {
-              if (hText.includes(dayKeywords[d]) || (d === 6 && hText === 'cn')) {
-                dayIndex = d;
-                break;
-              }
-            }
-            if (dayIndex === -1) return;
-            const txt = cleanText(td.textContent);
-            if (!txt || txt.length < 3) return;
-            const pMatch = txt.match(/tiết\s*:?\s*(\d+(?:\s*->\s*\d+|\s*-\s*\d+)?)/i);
-            const rMatch = txt.match(/phòng\s*:?\s*([^\s,;|]+)/i);
-            const gvMatch = txt.match(/(?:gv|giảng viên)\s*:?\s*([^,|;]+)/i);
-            const subjectLine = cleanText((td.querySelector('b, strong, .subject') || {}).textContent) || txt.split(/tiết|phòng/i)[0].trim();
-            if (!subjectLine) return;
-            items.push({
-              code: '',
-              subject: subjectLine,
-              periods: pMatch ? pMatch[1].replace(/\s*-\s*/, ' -> ') : '',
-              room: rMatch ? rMatch[1] : 'Online',
-              lecturer: gvMatch ? cleanText(gvMatch[1]) : '',
-              dayIndex,
-              weekRange
-            });
+            const dIdx = parseDayIndex(headers[cIdx] || '');
+            if (dIdx !== -1) extractCellItems(td, dIdx);
           });
         });
       }
