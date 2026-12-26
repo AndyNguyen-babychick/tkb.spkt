@@ -412,6 +412,8 @@
 
   function parseInfo() {
     const info = {};
+
+    // Cách 1: Quét theo bảng <tr><td>
     document.querySelectorAll('table tr').forEach(tr => {
       const cells = tr.querySelectorAll('td, th');
       if (cells.length < 2) return;
@@ -420,30 +422,40 @@
       if (!v) return;
       if (!info.mssv && (k.includes('mã sinh viên') || k.includes('mã sv') || k.includes('mssv'))) info.mssv = v;
       if (!info.name && (k.includes('họ và tên') || k.includes('họ tên'))) info.name = v;
-      if (!info.className) {
-        const m = bodyText.match(/(?:Lớp sinh hoạt|Lớp học|Lớp)\s*[:\-]\s*([A-Z0-9_\-]{4,20})/i);
-        if (m && !/^sinh$/i.test(m[1])) info.className = cleanText(m[1]);
-      }
-
+      if (!info.className && (k.includes('lớp sinh hoạt') || k === 'lớp' || k.includes('lớp học'))) info.className = v;
+      if (!info.academicYear && (k.includes('niên khóa') || k.includes('khóa học'))) info.academicYear = v;
     });
 
-    const bodyText = document.body ? document.body.innerText : '';
-    if (!info.mssv) {
-      const m = bodyText.match(/(?:MSSV|Mã sinh viên|Mã SV)\s*[:\-]?\s*(\d{6,12})/i);
-      if (m) info.mssv = m[1];
+    // Cách 2: Quét theo innerText (tách từng dòng) cho các giao diện không dùng table
+    const lines = (document.body ? document.body.innerText : '')
+      .split(/\r?\n/)
+      .map(s => cleanText(s))
+      .filter(Boolean);
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const lower = line.toLowerCase();
+      const nextLine = lines[i + 1] || '';
+
+      if (!info.mssv && (lower.includes('mã sinh viên') || lower.includes('mã sv') || lower.includes('mssv'))) {
+        const m = line.match(/([0-9A-Z]{6,12})/i) || nextLine.match(/^([0-9A-Z]{6,12})$/i);
+        if (m) info.mssv = m[1];
+      }
+      if (!info.name && (lower.includes('họ và tên') || lower.includes('họ tên'))) {
+        const m = line.match(/[:\-]\s*(.+)$/);
+        info.name = m ? cleanText(m[1]) : nextLine;
+      }
+      if (!info.className && (lower.includes('lớp sinh hoạt') || lower === 'lớp' || lower.startsWith('lớp:'))) {
+        const m = line.match(/[:\-]\s*([A-Z0-9_\-]{4,20})/i);
+        const val = m ? cleanText(m[1]) : nextLine;
+        if (val && !/^sinh$/i.test(val) && /^[A-Z0-9_\-]{4,20}$/i.test(val)) info.className = val;
+      }
+      if (!info.academicYear && (lower.includes('niên khóa') || lower.includes('khóa học'))) {
+        const m = line.match(/(\d{4}\s*-\s*\d{4})/) || nextLine.match(/(\d{4}\s*-\s*\d{4})/);
+        if (m) info.academicYear = cleanText(m[1]);
+      }
     }
-    if (!info.name) {
-      const m = bodyText.match(/(?:Họ và tên|Họ tên|Tên SV)\s*[:\-]?\s*([^\n\r]+)/i);
-      if (m) info.name = cleanText(m[1]);
-    }
-    if (!info.className) {
-      const m = bodyText.match(/(?:Lớp sinh hoạt|Lớp)\s*[:\-]?\s*([A-Z0-9_\-]+)/i);
-      if (m) info.className = cleanText(m[1]);
-    }
-    if (!info.academicYear) {
-      const m = bodyText.match(/(?:Niên khóa|Khóa học)\s*[:\-]?\s*([^\n\r]+)/i);
-      if (m) info.academicYear = cleanText(m[1]);
-    }
+
     return { type: 'info', data: info };
   }
 
@@ -459,6 +471,153 @@
     if (href.includes('lms.hcmute.edu.vn')) return { type: 'lms', data: parseLmsMyFromDoc(document) };
     return null;
   }
+  function selectNextWeekSchedule() {
+    const parseDate = (s) => {
+      const m = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      if (!m) return null;
+      return new Date(parseInt(m[3], 10), parseInt(m[2], 10) - 1, parseInt(m[1], 10));
+    };
+
+    const weekRegex = /\d{1,2}\/\d{1,2}\/\d{4}\s*-\s*\d{1,2}\/\d{1,2}\/\d{4}/;
+
+    // Cách 1: Dropdown <select> chuẩn
+    const selects = Array.from(document.querySelectorAll('select'));
+    for (const sel of selects) {
+      const opts = Array.from(sel.options || []);
+      const isWeekSelect = opts.some(o => weekRegex.test(o.text || o.value || ''));
+      if (!isWeekSelect) continue;
+
+      const curIdx = sel.selectedIndex;
+      if (curIdx >= 0 && curIdx < opts.length - 1) {
+        sel.selectedIndex = curIdx + 1;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+        return true;
+      }
+      // Fallback: tìm option có ngày bắt đầu > ngày hiện tại
+      const curText = (opts[curIdx]?.text || '');
+      const curDate = parseDate(curText);
+      if (curDate) {
+        const nextOpt = opts.find(o => {
+          const d = parseDate(o.text || '');
+          return d && d > curDate;
+        });
+        if (nextOpt) {
+          sel.value = nextOpt.value;
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+          return true;
+        }
+      }
+    }
+
+    // Cách 2: Dropdown tự chế (MUI / AntD / div select)
+    const allEls = Array.from(document.querySelectorAll('div, button, span, input'));
+    const trigger = allEls.find(el => {
+      const txt = (el.textContent || el.value || '').trim();
+      return weekRegex.test(txt) && txt.length < 40 && el.children.length === 0;
+    });
+    if (!trigger) return false;
+
+    const curDate = parseDate(trigger.textContent || trigger.value || '');
+    // Mở dropdown
+    trigger.click();
+
+    // Chờ menu xổ ra rồi chọn dòng tuần tiếp theo có ngày bắt đầu > tuần hiện tại
+    setTimeout(() => {
+      const items = Array.from(document.querySelectorAll('li, [role="option"], .MuiMenuItem-root, .ant-select-item-option, div'))
+        .filter(el => {
+          const t = (el.textContent || '').trim();
+          return weekRegex.test(t) && t.length < 40 && el !== trigger;
+        });
+
+      let target = null;
+      let minDiff = Infinity;
+      for (const item of items) {
+        const d = parseDate(item.textContent || '');
+        if (d && curDate && d > curDate) {
+          const diff = d - curDate;
+          if (diff < minDiff) {
+            minDiff = diff;
+            target = item;
+          }
+        }
+      }
+      if (target) target.click();
+    }, 300);
+
+    return true;
+  }
+  function selectNextWeekSchedule() {
+    const parseDate = (s) => {
+      const m = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      if (!m) return null;
+      return new Date(parseInt(m[3], 10), parseInt(m[2], 10) - 1, parseInt(m[1], 10));
+    };
+
+    const weekRegex = /\d{1,2}\/\d{1,2}\/\d{4}\s*-\s*\d{1,2}\/\d{1,2}\/\d{4}/;
+
+    // Cách 1: Dropdown <select> chuẩn
+    const selects = Array.from(document.querySelectorAll('select'));
+    for (const sel of selects) {
+      const opts = Array.from(sel.options || []);
+      const isWeekSelect = opts.some(o => weekRegex.test(o.text || o.value || ''));
+      if (!isWeekSelect) continue;
+
+      const curIdx = sel.selectedIndex;
+      if (curIdx >= 0 && curIdx < opts.length - 1) {
+        sel.selectedIndex = curIdx + 1;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+        return true;
+      }
+      const curText = (opts[curIdx]?.text || '');
+      const curDate = parseDate(curText);
+      if (curDate) {
+        const nextOpt = opts.find(o => {
+          const d = parseDate(o.text || '');
+          return d && d > curDate;
+        });
+        if (nextOpt) {
+          sel.value = nextOpt.value;
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+          return true;
+        }
+      }
+    }
+
+    // Cách 2: Dropdown tự chế (MUI / AntD / div select)
+    const allEls = Array.from(document.querySelectorAll('div, button, span, input'));
+    const trigger = allEls.find(el => {
+      const txt = (el.textContent || el.value || '').trim();
+      return weekRegex.test(txt) && txt.length < 40 && el.children.length === 0;
+    });
+    if (!trigger) return false;
+
+    const curDate = parseDate(trigger.textContent || trigger.value || '');
+    trigger.click();
+
+    setTimeout(() => {
+      const items = Array.from(document.querySelectorAll('li, [role="option"], .MuiMenuItem-root, .ant-select-item-option, div'))
+        .filter(el => {
+          const t = (el.textContent || '').trim();
+          return weekRegex.test(t) && t.length < 40 && el !== trigger;
+        });
+
+      let target = null;
+      let minDiff = Infinity;
+      for (const item of items) {
+        const d = parseDate(item.textContent || '');
+        if (d && curDate && d > curDate) {
+          const diff = d - curDate;
+          if (diff < minDiff) {
+            minDiff = diff;
+            target = item;
+          }
+        }
+      }
+      if (target) target.click();
+    }, 300);
+
+    return true;
+  }
 
   window.HcmuteParser = {
     parseCurrentPage,
@@ -466,6 +625,7 @@
     parseExams,
     parseMarks,
     parseInfo,
+    selectNextWeekSchedule,
     parseLmsMy: () => parseLmsMyFromDoc(document),
     fetchLmsDataAsync,
     extractMeetLinksFromHtml
