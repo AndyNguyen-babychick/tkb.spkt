@@ -424,10 +424,8 @@
         const m = bodyText.match(/(?:Lớp sinh hoạt|Lớp học|Lớp)\s*[:\-]\s*([A-Z0-9_\-]{4,20})/i);
         if (m && !/^sinh$/i.test(m[1])) info.className = cleanText(m[1]);
       }
-      if (!info.academicYear) {
-        const m = bodyText.match(/(?:Niên khóa|Khóa học)\s*[:\-]\s*(\d{4}\s*-\s*\d{4})/i);
-        if (m) info.academicYear = cleanText(m[1]);
-      });
+
+    });
 
     const bodyText = document.body ? document.body.innerText : '';
     if (!info.mssv) {
