@@ -479,153 +479,59 @@
     return null;
   }
   function selectNextWeekSchedule() {
-    const parseDate = (s) => {
-      const m = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-      if (!m) return null;
-      return new Date(parseInt(m[3], 10), parseInt(m[2], 10) - 1, parseInt(m[1], 10));
-    };
-
     const weekRegex = /\d{1,2}\/\d{1,2}\/\d{4}\s*-\s*\d{1,2}\/\d{1,2}\/\d{4}/;
 
-    // Cách 1: Dropdown <select> chuẩn
-    const selects = Array.from(document.querySelectorAll('select'));
-    for (const sel of selects) {
-      const opts = Array.from(sel.options || []);
-      const isWeekSelect = opts.some(o => weekRegex.test(o.text || o.value || ''));
-      if (!isWeekSelect) continue;
-
-      const curIdx = sel.selectedIndex;
-      if (curIdx >= 0 && curIdx < opts.length - 1) {
-        sel.selectedIndex = curIdx + 1;
-        sel.dispatchEvent(new Event('change', { bubbles: true }));
-        return true;
-      }
-      // Fallback: tìm option có ngày bắt đầu > ngày hiện tại
-      const curText = (opts[curIdx]?.text || '');
-      const curDate = parseDate(curText);
-      if (curDate) {
-        const nextOpt = opts.find(o => {
-          const d = parseDate(o.text || '');
-          return d && d > curDate;
-        });
-        if (nextOpt) {
-          sel.value = nextOpt.value;
-          sel.dispatchEvent(new Event('change', { bubbles: true }));
-          return true;
-        }
-      }
-    }
-
-    // Cách 2: Dropdown tự chế (MUI / AntD / div select)
-    const allEls = Array.from(document.querySelectorAll('div, button, span, input'));
-    const trigger = allEls.find(el => {
-      const txt = (el.textContent || el.value || '').trim();
-      return weekRegex.test(txt) && txt.length < 40 && el.children.length === 0;
-    });
-    if (!trigger) return false;
-
-    const curDate = parseDate(trigger.textContent || trigger.value || '');
-    // Mở dropdown
-    trigger.click();
-
-    // Chờ menu xổ ra rồi chọn dòng tuần tiếp theo có ngày bắt đầu > tuần hiện tại
-    setTimeout(() => {
-      const items = Array.from(document.querySelectorAll('li, [role="option"], .MuiMenuItem-root, .ant-select-item-option, div'))
-        .filter(el => {
-          const t = (el.textContent || '').trim();
-          return weekRegex.test(t) && t.length < 40 && el !== trigger;
-        });
-
-      let target = null;
-      let minDiff = Infinity;
-      for (const item of items) {
-        const d = parseDate(item.textContent || '');
-        if (d && curDate && d > curDate) {
-          const diff = d - curDate;
-          if (diff < minDiff) {
-            minDiff = diff;
-            target = item;
-          }
-        }
-      }
-      if (target) target.click();
-    }, 300);
-
-    return true;
-  }
-  function selectNextWeekSchedule() {
-    const parseDate = (s) => {
-      const m = s.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
-      if (!m) return null;
-      return new Date(parseInt(m[3], 10), parseInt(m[2], 10) - 1, parseInt(m[1], 10));
+    // Hàm bắn sự kiện chuột thật để React / MUI Select nhận lệnh mở dropdown
+    const fireMouse = (el) => {
+      if (!el) return;
+      ['pointerdown', 'mousedown', 'mouseup', 'click'].forEach(evt => {
+        el.dispatchEvent(new MouseEvent(evt, { bubbles: true, cancelable: true, view: window }));
+      });
     };
 
-    const weekRegex = /\d{1,2}\/\d{1,2}\/\d{4}\s*-\s*\d{1,2}\/\d{1,2}\/\d{4}/;
+    // Tìm ô dropdown Tuần hiện tại (thẻ chứa chuỗi dd/mm/yyyy-dd/mm/yyyy)
+    const trigger = Array.from(document.querySelectorAll('[role="combobox"], [role="button"], .MuiSelect-select, div, span'))
+      .find(el => {
+        const txt = (el.textContent || '').trim();
+        return weekRegex.test(txt) && txt.length < 40 && el.children.length === 0;
+      });
 
-    // Cách 1: Dropdown <select> chuẩn
-    const selects = Array.from(document.querySelectorAll('select'));
-    for (const sel of selects) {
-      const opts = Array.from(sel.options || []);
-      const isWeekSelect = opts.some(o => weekRegex.test(o.text || o.value || ''));
-      if (!isWeekSelect) continue;
+    if (trigger) {
+      const curText = (trigger.textContent || '').trim().replace(/\s+/g, '');
+      const clickable = trigger.closest('[role="combobox"], [role="button"], .MuiSelect-select') || trigger;
+      fireMouse(clickable);
 
-      const curIdx = sel.selectedIndex;
-      if (curIdx >= 0 && curIdx < opts.length - 1) {
-        sel.selectedIndex = curIdx + 1;
-        sel.dispatchEvent(new Event('change', { bubbles: true }));
-        return true;
-      }
-      const curText = (opts[curIdx]?.text || '');
-      const curDate = parseDate(curText);
-      if (curDate) {
-        const nextOpt = opts.find(o => {
-          const d = parseDate(o.text || '');
-          return d && d > curDate;
-        });
-        if (nextOpt) {
-          sel.value = nextOpt.value;
-          sel.dispatchEvent(new Event('change', { bubbles: true }));
-          return true;
-        }
-      }
-    }
+      // Chờ 400ms cho popup danh sách tuần xổ ra
+      setTimeout(() => {
+        const options = Array.from(document.querySelectorAll('li[role="option"], .MuiMenuItem-root, li'))
+          .filter(li => weekRegex.test((li.textContent || '').trim()));
 
-    // Cách 2: Dropdown tự chế (MUI / AntD / div select)
-    const allEls = Array.from(document.querySelectorAll('div, button, span, input'));
-    const trigger = allEls.find(el => {
-      const txt = (el.textContent || el.value || '').trim();
-      return weekRegex.test(txt) && txt.length < 40 && el.children.length === 0;
-    });
-    if (!trigger) return false;
-
-    const curDate = parseDate(trigger.textContent || trigger.value || '');
-    trigger.click();
-
-    setTimeout(() => {
-      const items = Array.from(document.querySelectorAll('li, [role="option"], .MuiMenuItem-root, .ant-select-item-option, div'))
-        .filter(el => {
-          const t = (el.textContent || '').trim();
-          return weekRegex.test(t) && t.length < 40 && el !== trigger;
-        });
-
-      let target = null;
-      let minDiff = Infinity;
-      for (const item of items) {
-        const d = parseDate(item.textContent || '');
-        if (d && curDate && d > curDate) {
-          const diff = d - curDate;
-          if (diff < minDiff) {
-            minDiff = diff;
-            target = item;
+        if (options.length > 0) {
+          const curIdx = options.findIndex(li =>
+            (li.textContent || '').trim().replace(/\s+/g, '') === curText
+            || li.getAttribute('aria-selected') === 'true'
+          );
+          const nextOpt = (curIdx >= 0 && curIdx < options.length - 1) ? options[curIdx + 1] : null;
+          if (nextOpt) {
+            fireMouse(nextOpt);
+            return;
           }
         }
-      }
-      if (target) target.click();
-    }, 300);
 
-    return true;
+        // Dự phòng: nếu không tìm thấy dòng trong dropdown thì thử bấm nút mũi tên tới (>|)
+        const btns = Array.from(document.querySelectorAll('button, a'));
+        const nextBtn = btns.find(b => {
+          const cls = (b.className + ' ' + (b.innerHTML || '')).toLowerCase();
+          return cls.includes('next') || cls.includes('forward') || cls.includes('chevron-right') || cls.includes('skipnext') || cls.includes('arrowforward');
+        });
+        if (nextBtn) fireMouse(nextBtn);
+      }, 400);
+
+      return true;
+    }
+
+    return false;
   }
-
   window.HcmuteParser = {
     parseCurrentPage,
     parseSchedules,
