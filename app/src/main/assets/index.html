@@ -1071,7 +1071,8 @@
     <div class="status-banner" id="sync-status-text">Nhấn <b>Đăng nhập</b> để tự động đồng bộ dữ liệu sinh viên.</div>
     <div class="toolbar">
       <div class="chip-group">
-        <button class="chip active" id="filter-week" onclick="setTkbFilter('all')">Cả tuần</button>
+        <button class="chip active" id="filter-week" onclick="setTkbFilter('all')">Tuần này</button>
+        <button class="chip" id="filter-next" onclick="setTkbFilter('next')">Tuần sau</button>
         <button class="chip" id="filter-today" onclick="setTkbFilter('today')">Hôm nay</button>
       </div>
       <div class="chip-group">
@@ -1225,29 +1226,9 @@
       <div class="login-head">
         <div class="login-icon">🎓</div>
         <h3>Đăng nhập HCMUTE</h3>
-        <p>Tài khoản được mã hóa &amp; ghi nhớ trên thiết bị.<br>Sau khi đăng nhập, ứng dụng sẽ tự động đồng bộ cả
-          Online &amp; LMS.</p>
+        <p>Đăng nhập trực tiếp bằng tài khoản Google sinh viên.<br>Ứng dụng sẽ tự động đồng bộ cả Online &amp; LMS.</p>
       </div>
-      <form onsubmit="submitLoginForm(event)">
-        <label class="field-label" for="login-user">MSSV / Email / Tài khoản</label>
-        <input class="input" id="login-user" type="text" autocomplete="username"
-          placeholder="Nhập MSSV hoặc email sinh viên" />
-        <label class="field-label" for="login-pass">Mật khẩu</label>
-        <div class="pass-wrap">
-          <input class="input" id="login-pass" type="password" autocomplete="current-password"
-            placeholder="Nhập mật khẩu" />
-          <button type="button" class="pass-toggle" id="pass-toggle-btn" onclick="togglePasswordVisibility()"
-            aria-label="Hiện/ẩn mật khẩu">👁</button>
-        </div>
-        <label class="remember-row">
-          <input type="checkbox" id="login-remember" checked />
-          <span>Ghi nhớ tài khoản trên thiết bị</span>
-        </label>
-        <button type="submit" class="btn">Đăng nhập &amp; tự đồng bộ</button>
-      </form>
-      <div class="login-divider">hoặc</div>
-      <button type="button" class="btn-outline" style="width:100%;" onclick="openPortalLoginDirect()">🌐 Đăng nhập qua
-        cổng trường (Google / Web)</button>
+      <button type="button" class="btn" onclick="openPortalLoginDirect()">🌐 Đăng nhập bằng Google sinh viên</button>
       <button type="button" class="login-skip" onclick="closeLoginModal()">Để sau (xem dữ liệu đã lưu)</button>
     </div>
   </div>
@@ -1816,6 +1797,8 @@
 
     function renderTKB() {
       document.getElementById('filter-week').classList.toggle('active', tkbFilter === 'all');
+      const nextBtn = document.getElementById('filter-next');
+      if (nextBtn) nextBtn.classList.toggle('active', tkbFilter === 'next');
       document.getElementById('filter-today').classList.toggle('active', tkbFilter === 'today');
       document.getElementById('view-list').classList.toggle('active', tkbView === 'list');
       document.getElementById('view-grid').classList.toggle('active', tkbView === 'grid');
@@ -1837,6 +1820,21 @@
         list = list.filter(it => isItemToday(it, today));
         if (list.length === 0) {
           el.innerHTML = '<div class="card" style="text-align:center;color:var(--muted);">Hôm nay bạn không có lịch học 🎉</div>';
+          return;
+        }
+      } else if (tkbFilter === 'all' || tkbFilter === 'next') {
+        const now = new Date();
+        const curDay = (now.getDay() + 6) % 7;
+        const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - curDay + (tkbFilter === 'next' ? 7 : 0));
+        const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+        const filteredByWeek = list.filter(it => {
+          const d = parseDateDDMMYYYY(it.date);
+          return d && d >= start && d <= end;
+        });
+        if (filteredByWeek.length > 0) {
+          list = filteredByWeek;
+        } else if (tkbFilter === 'next') {
+          el.innerHTML = '<div class="card" style="text-align:center;color:var(--muted);">Tuần sau chưa có dữ liệu lịch học.</div>';
           return;
         }
       }

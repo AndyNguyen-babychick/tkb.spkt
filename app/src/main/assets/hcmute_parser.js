@@ -320,6 +320,7 @@
 
   function parseExams() {
     const exams = [];
+    const seen = new Set();
     document.querySelectorAll('table').forEach(table => {
       const hMap = getHeaderMap(table);
       const colName = findColIndex(hMap, ['tên mh', 'tên học phần', 'tên môn', 'môn học']);
@@ -358,7 +359,11 @@
         const format = colFormat !== -1 ? cleanText(tds[colFormat]?.textContent) : '';
 
         if (date || subject) {
-          exams.push({ subject, date, time, room, sbd, format });
+          const dedupKey = `${subject.toLowerCase()}|${date}|${time}|${room}`;
+          if (!seen.has(dedupKey)) {
+            seen.add(dedupKey);
+            exams.push({ subject, date, time, room, sbd, format });
+          }
         }
       });
     });
@@ -415,9 +420,14 @@
       if (!v) return;
       if (!info.mssv && (k.includes('mã sinh viên') || k.includes('mã sv') || k.includes('mssv'))) info.mssv = v;
       if (!info.name && (k.includes('họ và tên') || k.includes('họ tên'))) info.name = v;
-      if (!info.className && (k.includes('lớp sinh hoạt') || k === 'lớp' || k.includes('lớp học'))) info.className = v;
-      if (!info.academicYear && (k.includes('niên khóa') || k.includes('khóa học'))) info.academicYear = v;
-    });
+      if (!info.className) {
+        const m = bodyText.match(/(?:Lớp sinh hoạt|Lớp học|Lớp)\s*[:\-]\s*([A-Z0-9_\-]{4,20})/i);
+        if (m && !/^sinh$/i.test(m[1])) info.className = cleanText(m[1]);
+      }
+      if (!info.academicYear) {
+        const m = bodyText.match(/(?:Niên khóa|Khóa học)\s*[:\-]\s*(\d{4}\s*-\s*\d{4})/i);
+        if (m) info.academicYear = cleanText(m[1]);
+      });
 
     const bodyText = document.body ? document.body.innerText : '';
     if (!info.mssv) {
