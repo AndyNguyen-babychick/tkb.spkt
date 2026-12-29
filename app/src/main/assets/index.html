@@ -1672,9 +1672,9 @@
         const items = payload.data.items || [];
         if (items.length > 0) {
           const days = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'CN'];
-          tkbData = items.map(it => {
+          const mapped = items.map(it => {
             const times = parsePeriodsToTime(it.periods);
-            const wk = it.weekRange || payload.data.weekRange || '';
+            const wk = (it.weekRange || payload.data.weekRange || '').trim();
             return {
               subject: it.subject + (it.code ? ` (${it.code})` : ''),
               code: it.code || '',
@@ -1690,6 +1690,13 @@
               lecturer: it.lecturer || ''
             };
           });
+          const wkKey = (payload.data.weekRange || mapped[0].weekRange || '').trim();
+          if (wkKey) {
+            const others = (Array.isArray(tkbData) ? tkbData : []).filter(it => String(it.weekRange || '').trim() !== wkKey);
+            tkbData = [...others, ...mapped];
+          } else {
+            tkbData = mapped;
+          }
           localStorage.setItem('ute_tkb', JSON.stringify(tkbData));
           autoAttachLmsMeetLinksToTkb();
           pushWidgetData();

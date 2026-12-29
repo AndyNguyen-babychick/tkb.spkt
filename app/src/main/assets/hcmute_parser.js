@@ -269,11 +269,14 @@
         const pMatch = txt.match(/Tiết\s*:\s*(\d+\s*(?:->|-)\s*\d+|\d+)/i);
         const rMatch = txt.match(/Phòng\s*:\s*([^\s,;|]+)/i);
         const gvMatch = txt.match(/(?:GV|Giảng viên)\s*:\s*(.+?)(?=Đã học:|Nội dung:|$)/i);
+        const periodsClean = pMatch
+          ? pMatch[1].replace(/\s*(?:->|-)+\s*/g, ' -> ').trim()
+          : '';
 
         items.push({
           code,
           subject,
-          periods: pMatch ? pMatch[1].replace(/\s*-\s*/, ' -> ') : '',
+          periods: periodsClean,
           room: rMatch ? cleanText(rMatch[1]) : 'Online',
           lecturer: gvMatch ? cleanText(gvMatch[1]) : '',
           dayIndex,
