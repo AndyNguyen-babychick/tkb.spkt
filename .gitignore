@@ -19,3 +19,5 @@ Thumbs.db
 # Keystores / signing
 *.jks
 *.keystore
+release.keystore
+keystore_base64.txt
