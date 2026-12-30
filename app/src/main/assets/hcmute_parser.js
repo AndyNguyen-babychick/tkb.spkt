@@ -269,6 +269,7 @@
         const pMatch = txt.match(/Tiết\s*:\s*(\d+\s*(?:->|-)\s*\d+|\d+)/i);
         const rMatch = txt.match(/Phòng\s*:\s*([^\s,;|]+)/i);
         const gvMatch = txt.match(/(?:GV|Giảng viên)\s*:\s*(.+?)(?=Đã học:|Nội dung:|$)/i);
+        const meetMatch = txt.match(/(https:\/\/meet\.google\.com\/[a-z0-9\-]+)/i);
         const periodsClean = pMatch
           ? pMatch[1].replace(/\s*(?:->|-)+\s*/g, ' -> ').trim()
           : '';
@@ -279,6 +280,7 @@
           periods: periodsClean,
           room: rMatch ? cleanText(rMatch[1]) : 'Online',
           lecturer: gvMatch ? cleanText(gvMatch[1]) : '',
+          meetUrl: meetMatch ? meetMatch[1].toLowerCase() : '',
           dayIndex,
           weekRange
         });
@@ -492,12 +494,15 @@
       });
     };
 
-    // Tìm ô dropdown Tuần hiện tại (thẻ chứa chuỗi dd/mm/yyyy-dd/mm/yyyy)
-    const trigger = Array.from(document.querySelectorAll('[role="combobox"], [role="button"], .MuiSelect-select, div, span'))
-      .find(el => {
-        const txt = (el.textContent || '').trim();
-        return weekRegex.test(txt) && txt.length < 40 && el.children.length === 0;
-      });
+    // Tìm ô dropdown Tuần hiện tại: ưu tiên selector MUI Select chuẩn trước, sau đó mới fallback sang div/span
+    const matchesWeek = (el) => {
+      const txt = (el.textContent || '').trim();
+      return weekRegex.test(txt) && txt.length < 40;
+    };
+    const trigger = Array.from(document.querySelectorAll('[role="combobox"], .MuiSelect-select, [role="button"]'))
+      .find(matchesWeek)
+      || Array.from(document.querySelectorAll('div, span'))
+        .find(el => matchesWeek(el) && el.children.length === 0);
 
     if (trigger) {
       const curText = (trigger.textContent || '').trim().replace(/\s+/g, '');

@@ -32,7 +32,9 @@ jobs:
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
+          test -n "$KEYSTORE_BASE64" || (echo "::error::Missing KEYSTORE_BASE64 secret" && exit 1)
           echo "$KEYSTORE_BASE64" | base64 -d > app/release.keystore
+          test -s app/release.keystore || (echo "::error::Decoded app/release.keystore is empty" && exit 1)
 
       - name: Build Release APK
         env:
@@ -53,3 +55,24 @@ jobs:
         with:
           files: app/build/outputs/apk/release/app-release.apk
           generate_release_notes: true
+
+      - name: Update version.json
+        if: github.ref == 'refs/heads/main'
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          cat <<EOF > version.json
+          {
+            "versionCode": ${RUN_NUMBER},
+            "versionName": "1.${RUN_NUMBER}",
+            "apkUrl": "https://github.com/AndyNguyen-babychick/tkb.spkt/releases/latest/download/app-release.apk",
+            "changelog": "Bản cập nhật tự động v1.${RUN_NUMBER} (cài đè giữ nguyên dữ liệu)."
+          }
+          EOF
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add version.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: update version.json to v1.${RUN_NUMBER} [skip ci]"
+            git push origin HEAD:main
+          fi

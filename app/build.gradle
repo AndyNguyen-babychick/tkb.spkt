@@ -17,7 +17,7 @@ android {
 
     signingConfigs {
         release {
-            def ksFile = file("release.keystore")
+            def ksFile = file("release.keystore").exists() ? file("release.keystore") : rootProject.file("release.keystore")
             if (ksFile.exists()) {
                 storeFile ksFile
                 storePassword System.getenv("KEYSTORE_PASSWORD")
@@ -30,7 +30,8 @@ android {
     buildTypes {
         release {
             minifyEnabled false
-            if (file("release.keystore").exists()) {
+            def ksFile = file("release.keystore").exists() ? file("release.keystore") : rootProject.file("release.keystore")
+            if (ksFile.exists()) {
                 signingConfig signingConfigs.release
             }
         }

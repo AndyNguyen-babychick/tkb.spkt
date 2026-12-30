@@ -1687,7 +1687,8 @@
               periodsRaw: it.periods || '',
               periods: it.periods ? `Tiết ${it.periods}` : '',
               room: it.room || 'Online',
-              lecturer: it.lecturer || ''
+              lecturer: it.lecturer || '',
+              meetUrl: it.meetUrl || ''
             };
           });
           const wkKey = (payload.data.weekRange || mapped[0].weekRange || '').trim();
@@ -1802,6 +1803,24 @@
       return false;
     }
 
+    function getFilteredTkbByWeek(list, filter) {
+      if (filter !== 'all' && filter !== 'next') return list;
+      const now = new Date();
+      const curDay = (now.getDay() + 6) % 7;
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - curDay + (filter === 'next' ? 7 : 0));
+      const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
+      return list.filter(it => {
+        const d = parseDateDDMMYYYY(it.date);
+        if (d) return d >= start && d <= end;
+        if (it.weekRange) {
+          const m = String(it.weekRange).match(/(\d{1,2}\/\d{1,2}\/\d{4})/);
+          const ws = m ? parseDateDDMMYYYY(m[1]) : null;
+          if (ws) return ws >= start && ws <= end;
+        }
+        return false;
+      });
+    }
+
     function renderTKB() {
       document.getElementById('filter-week').classList.toggle('active', tkbFilter === 'all');
       const nextBtn = document.getElementById('filter-next');
@@ -1830,20 +1849,7 @@
           return;
         }
       } else if (tkbFilter === 'all' || tkbFilter === 'next') {
-        const now = new Date();
-        const curDay = (now.getDay() + 6) % 7;
-        const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - curDay + (tkbFilter === 'next' ? 7 : 0));
-        const end = new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
-        const filteredByWeek = list.filter(it => {
-          const d = parseDateDDMMYYYY(it.date);
-          if (d) return d >= start && d <= end;
-          if (it.weekRange) {
-            const m = String(it.weekRange).match(/(\d{1,2}\/\d{1,2}\/\d{4})/);
-            const ws = m ? parseDateDDMMYYYY(m[1]) : null;
-            if (ws) return ws >= start && ws <= end;
-          }
-          return false;
-        });
+        const filteredByWeek = getFilteredTkbByWeek(list, tkbFilter);
         if (filteredByWeek.length > 0) {
           list = filteredByWeek;
         } else if (tkbFilter === 'next') {
@@ -1867,7 +1873,7 @@
         const isOngoing = isToday && stMin >= 0 && enMin >= 0 && today.minutes >= stMin && today.minutes <= enMin;
         const noteKey = getSubjectNoteKey(item);
         const saved = subjectNotes[noteKey] || {};
-        const onlineUrl = saved.link || extractUrlFromText(item.room);
+        const onlineUrl = saved.link || item.meetUrl || extractUrlFromText(item.room);
         const originalIdx = tkbData.indexOf(item);
 
         let badgeHtml = '';
@@ -1895,12 +1901,20 @@
       const days = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
       const todayDayIdx = (new Date().getDay() + 6) % 7;
 
+      const gridFilter = (tkbFilter === 'next') ? 'next' : 'all';
+      const filteredGrid = getFilteredTkbByWeek(tkbData, gridFilter);
+      const gridItems = filteredGrid.length > 0 ? filteredGrid : (gridFilter === 'next' ? [] : tkbData);
+      if (gridFilter === 'next' && gridItems.length === 0) {
+        container.innerHTML = '<div class="card" style="text-align:center;color:var(--muted);">Tuần sau chưa có dữ liệu lịch học.</div>';
+        return;
+      }
+
       const colorMap = {};
       let colorCounter = 0;
       const cellMap = {};
       let maxPeriod = 12;
 
-      tkbData.forEach(item => {
+      gridItems.forEach(item => {
         const dIdx = Number(item.dayIndex) || 0;
         const range = parsePeriodsRange(item.periodsRaw || item.periods);
         if (!range) return;

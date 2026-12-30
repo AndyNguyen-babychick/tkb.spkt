@@ -231,12 +231,17 @@ public class MainActivity extends AppCompatActivity {
                 injectParserAndExtract(view, json -> {
                     if (!isSyncing)
                         return;
+                    String prevWeekRange = "";
                     if (json != null && !json.equals("null")) {
                         try {
                             JSONObject obj = new JSONObject(json);
                             if ("login_required".equals(obj.optString("type"))) {
                                 abortSyncForExpiredSession();
                                 return;
+                            }
+                            JSONObject dataObj = obj.optJSONObject("data");
+                            if (dataObj != null) {
+                                prevWeekRange = dataObj.optString("weekRange", "").replaceAll("\\s+", "");
                             }
                         } catch (Exception ignored) {
                         }
@@ -248,23 +253,22 @@ public class MainActivity extends AppCompatActivity {
                         return;
                     }
 
-                    // Ở bước TKB: tự chọn tuần sau từ dropdown rồi chờ 2.5s đọc tiếp
+                    // Ở bước TKB: tự chọn tuần sau từ dropdown rồi polling mỗi 300ms (tối đa 6000ms)
+                    final String normalizedPrevWeek = prevWeekRange;
                     runOnUiThread(() -> webView.evaluateJavascript(
                             "var s=document.getElementById('sync-status-text'); if(s) s.textContent='⏳ Đang tải TKB tuần sau...';",
                             null));
                     view.evaluateJavascript(
                             "window.HcmuteParser && window.HcmuteParser.selectNextWeekSchedule ? window.HcmuteParser.selectNextWeekSchedule() : false",
-                            switched -> view.postDelayed(() -> view.evaluateJavascript(
-                                    "JSON.stringify(window.HcmuteParser ? window.HcmuteParser.parseCurrentPage() : null)",
-                                    nextResult -> {
-                                        if (!isSyncing)
-                                            return;
-                                        String nextJson = decodeEvaluateJavascriptResult(nextResult);
-                                        if (nextJson != null && !nextJson.equals("null")) {
-                                            handleParsedData(nextJson);
-                                        }
-                                        nextSyncStep();
-                                    }), 3500));
+                            switched -> {
+                                if (!isSyncing)
+                                    return;
+                                if (!"true".equals(switched)) {
+                                    nextSyncStep();
+                                    return;
+                                }
+                                pollNextWeekSchedule(view, normalizedPrevWeek, 0);
+                            });
                 });
             }
         });
@@ -299,11 +303,61 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
+    private void pollNextWeekSchedule(WebView view, String prevWeekNormalized, int elapsedMs) {
+        if (!isSyncing)
+            return;
+        final int intervalMs = 300;
+        final int maxWaitMs = 6000;
+        syncHandler.postDelayed(() -> {
+            if (!isSyncing)
+                return;
+            view.evaluateJavascript(
+                    "JSON.stringify(window.HcmuteParser ? window.HcmuteParser.parseCurrentPage() : null)",
+                    nextResult -> {
+                        if (!isSyncing)
+                            return;
+                        String nextJson = decodeEvaluateJavascriptResult(nextResult);
+                        boolean weekChangedAndLoaded = false;
+                        if (nextJson != null && !nextJson.equals("null")) {
+                            try {
+                                JSONObject obj = new JSONObject(nextJson);
+                                JSONObject dataObj = obj.optJSONObject("data");
+                                if (dataObj != null) {
+                                    String curWeek = dataObj.optString("weekRange", "").replaceAll("\\s+", "");
+                                    JSONArray items = dataObj.optJSONArray("items");
+                                    int itemCount = items != null ? items.length() : 0;
+                                    if (!curWeek.isEmpty() && !curWeek.equals(prevWeekNormalized) && itemCount > 0) {
+                                        weekChangedAndLoaded = true;
+                                    }
+                                }
+                            } catch (Exception ignored) {
+                            }
+                        }
+
+                        if (weekChangedAndLoaded) {
+                            handleParsedData(nextJson);
+                            nextSyncStep();
+                        } else if (elapsedMs + intervalMs >= maxWaitMs) {
+                            nextSyncStep();
+                        } else {
+                            pollNextWeekSchedule(view, prevWeekNormalized, elapsedMs + intervalMs);
+                        }
+                    });
+        }, intervalMs);
+    }
+
     private void loadCurrentSyncPage() {
         if (syncIndex >= SYNC_URLS.length) {
             isSyncing = false;
             cancelPageTimeout();
             runOnUiThread(() -> {
+                if (bgSyncWebView != null) {
+                    try {
+                        bgSyncWebView.loadUrl("about:blank");
+                        bgSyncWebView.clearHistory();
+                    } catch (Exception ignored) {
+                    }
+                }
                 webView.evaluateJavascript("if(window.onSyncFinished) window.onSyncFinished();", null);
                 Toast.makeText(MainActivity.this, "Đã đồng bộ xong TKB, Lịch thi, Điểm & LMS!", Toast.LENGTH_SHORT)
                         .show();
@@ -1388,6 +1442,13 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onDestroy() {
         cancelPageTimeout();
+        if (bgSyncWebView != null) {
+            try {
+                bgSyncWebView.loadUrl("about:blank");
+                bgSyncWebView.clearHistory();
+            } catch (Exception ignored) {
+            }
+        }
         if (loginDialog != null && loginDialog.isShowing()) {
             loginDialog.dismiss();
         }
